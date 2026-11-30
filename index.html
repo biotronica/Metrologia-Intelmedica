@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v69</title>
+<title>Metrología · Intelmedica v70</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -496,7 +496,7 @@ async function api(url,opt={}){
  if(!r.ok){const t=await r.text();let m=t;try{m=JSON.parse(t).error.message}catch(e){}throw new Error(`Error ${r.status}: ${m}`.slice(0,220))}
  return r.status===204?null:r.json();
 }
-async function driveList(q){let out=[],pt='';do{const r=await api(`${DRV}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,mimeType,parents)&pageSize=1000${pt?'&pageToken='+encodeURIComponent(pt):''}${DRVX}`);out=out.concat(r.files||[]);pt=r.nextPageToken||''}while(pt&&out.length<3000);return out}
+async function driveList(q,campos='id,name,mimeType,parents'){let out=[],pt='';do{const r=await api(`${DRV}?q=${encodeURIComponent(q)}&fields=nextPageToken,files(${campos})&pageSize=1000${pt?'&pageToken='+encodeURIComponent(pt):''}${DRVX}`);out=out.concat(r.files||[]);pt=r.nextPageToken||''}while(pt&&out.length<3000);return out}
 const driveMeta=id=>api(`${DRV}/${encodeURIComponent(id)}?fields=id,name,mimeType,parents&supportsAllDrives=true`);
 async function descargar(id){const r=await fetch(`${DRV}/${encodeURIComponent(id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+token}});if(r.status===401){token=null;throw new AuthError()}if(!r.ok)throw new Error('No se pudo descargar la plantilla (HTTP '+r.status+')');return r.blob()}
 async function subir(blob,meta,mime,fileId){
@@ -504,6 +504,9 @@ async function subir(blob,meta,mime,fileId){
  const body=new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify(m),`\r\n--${b}\r\nContent-Type: ${mime}\r\n\r\n`,blob,`\r\n--${b}--`]);
  return api(`https://www.googleapis.com/upload/drive/v3/files${fileId?'/'+encodeURIComponent(fileId):''}?uploadType=multipart&supportsAllDrives=true&fields=id,name`,{method:fileId?'PATCH':'POST',body,headers:{'Content-Type':'multipart/related; boundary='+b}});
 }
+// v70: si al mover un certificado su carpeta anterior (p. ej. MANOVACUÓMETRO) quedó vacía, se manda a la papelera.
+async function borrarSiVacias(ids){for(const id of ids){try{const h=await driveList(`'${dq(id)}' in parents and trashed=false`);
+ if(!h.length)await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({trashed:true}),headers:{'Content-Type':'application/json'}})}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo quitar la carpeta vacía',e)}}}
 async function subcarpeta(padre,nombre){
  const fs=await driveList(`'${dq(padre)}' in parents and mimeType='${FOLDER}' and trashed=false`);
  const f=fs.find(x=>norm(x.name)===norm(nombre));if(f)return f.id;
@@ -638,9 +641,9 @@ async function generarEq(q,est){
   if(!destino){const ant=(/\/d\/([^/?#]+)/.exec(q.hecho||'')||[])[1];
    if(ant)try{const m=await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&fields=id,parents,trashed`);if(!m.trashed){
     // v69: si el archivo quedó en la carpeta de otro día (antes todo iba en la fecha del Paso 1), se MUEVE a la carpeta de su día
-    if(!(m.parents||[]).includes(cAnio)){try{await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&addParents=${encodeURIComponent(cAnio)}&removeParents=${encodeURIComponent((m.parents||[]).join(','))}&fields=id`,{method:'PATCH',body:'{}'});destino=ant}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo mover el archivo anterior',e)}}
+    if(!(m.parents||[]).includes(cAnio)){try{await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&addParents=${encodeURIComponent(cAnio)}&removeParents=${encodeURIComponent((m.parents||[]).join(','))}&fields=id`,{method:'PATCH',body:'{}'});destino=ant;await borrarSiVacias(m.parents||[])}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo mover el archivo anterior',e)}}
     else destino=ant}}catch(e){if(e instanceof AuthError)throw e}}
-  const fx=await subir(blob,{name:nombre+'.xlsx',parents:[cAnio]},MIME_XLSX,destino);
+  const fx=await subir(blob,{name:nombre+'.xlsx',parents:[cAnio],appProperties:{tpl:q.tpl||ST.tpl}},MIME_XLSX,destino); // v70: el tipo queda guardado en el archivo (para recuperar)
   q.hecho=`https://drive.google.com/file/d/${fx.id}/view`;q.err='';q.cel='';q.archivo=nombre+'.xlsx';q.fGen=ST.gen.fecha||hoy();guardar();
   idbPut(q.id,{name:nombre+'.xlsx',blob}).catch(()=>{});
  }finally{await borrarTemp(tmp.id)}
@@ -783,7 +786,9 @@ async function idbOp(modo,fn){const db=await idbAbrir();return new Promise((ok,k
 const idbPut=(k,v)=>idbOp('readwrite',st=>st.put(v,k));
 const idbGet=k=>idbOp('readonly',st=>st.get(k));
 const idbDel=k=>idbOp('readwrite',st=>st.delete(k));
-const subCarpeta=q=>MAY(T(q)?.tipo||'Equipos').replace(/[\\/:*?"<>|]/g,'-').trim();
+const subCarpetaTipo=q=>MAY(T(q)?.tipo||'Equipos').replace(/[\\/:*?"<>|]/g,'-').trim();
+// v70: la subcarpeta lleva el NOMBRE DEL EQUIPO escrito (ASPIRADOR, REGULADOR DE OXIGENO…), no el tipo de plantilla (pedido de Ramiro).
+const subCarpeta=q=>MAY(String(q?.equipo||'').replace(/^\s*\d+\.\s*/,'')).replace(/[\\/:*?"<>|#%]+/g,'-').replace(/\s+/g,' ').trim()||subCarpetaTipo(q);
 // En Drive, cada toma de datos va en su carpeta: fecha de calibración + cliente (p. ej. 2026-11-09 CLINICA UNO).
 // v49: en el nombre de la carpeta «FECHA CLIENTE», si el cliente pasa de CLI_MAX letras se abrevia (mismas abreviaturas
 // que el nombre del archivo) y, si aún es largo, se quitan palabras del final (deja al menos 2).
@@ -840,11 +845,14 @@ function equipoDesdeExcel(k,V,file){const t=TIPOS[k],a=ARCHIVOS[t.archivo],C=a.c
   lugar:/sitio/i.test(strV(V[C.lugar]))?'En Sitio':LUGARES[1],metrologo:strV(V[C.metrologo]),recepcion:fechaDe(V[C.recepcion]),fecha:fechaDe(V[C.fecha])};
  if(g.fecha)q.fToma=g.fecha; // v66: al recuperar, conserva el día de toma del certificado
  return{q,g}}
+// v70: tipo de un certificado sin marca: por las hojas de la plantilla que trae
+async function tipoDeExcel(blob){try{const JSZip=await cargarJSZip(),z=await JSZip.loadAsync(blob),{H}=await hojasDe(z),N=H.map(h=>String(h.nombre).trim());
+ const c=Object.keys(TIPOS).filter(k=>{const t=TIPOS[k],a=ARCHIVOS[t.archivo];return a&&N.includes(String(t.certHoja||a.hoja).trim())});return c[0]||null}catch(e){return null}}
 async function recuperarDeDrive(carpeta,est){
  const subs=await driveList(`'${dq(carpeta.id)}' in parents and mimeType='${FOLDER}' and trashed=false`);const eqs=[];let g=null,n=0,fallos=0;
- for(const sb of subs){const k=Object.keys(TIPOS).find(x=>norm(subCarpeta({tpl:x}))===norm(sb.name));if(!k)continue;
-  const fs=(await driveList(`'${dq(sb.id)}' in parents and trashed=false`)).filter(f=>/\.xlsx$/i.test(f.name)&&!/\(temporal\)/i.test(f.name));
-  for(const f of fs){n++;est(`Leyendo ${n}: ${f.name}`);try{const blob=await descargar(f.id);const V=await leerHoja(blob,ARCHIVOS[TIPOS[k].archivo].hoja);const r=equipoDesdeExcel(k,V,f);eqs.push(r.q);g=g||r.g;idbPut(r.q.id,{name:f.name,blob}).catch(()=>{})}catch(e){console.warn(e);fallos++}}}
+ for(const sb of subs){const kC=Object.keys(TIPOS).find(x=>norm(subCarpetaTipo({tpl:x}))===norm(sb.name));   // v70: carpetas viejas (por tipo)
+  const fs=(await driveList(`'${dq(sb.id)}' in parents and trashed=false`,'id,name,mimeType,parents,appProperties')).filter(f=>/\.xlsx$/i.test(f.name)&&!/\(temporal\)/i.test(f.name));
+  for(const f of fs){n++;est(`Leyendo ${n}: ${f.name}`);try{const blob=await descargar(f.id);const kA=f.appProperties?.tpl,k=TIPOS[kA]?kA:kC||await tipoDeExcel(blob);if(!k){n--;continue}const V=await leerHoja(blob,ARCHIVOS[TIPOS[k].archivo].hoja);const r=equipoDesdeExcel(k,V,f);eqs.push(r.q);g=g||r.g;idbPut(r.q.id,{name:f.name,blob}).catch(()=>{})}catch(e){console.warn(e);fallos++}}}
  if(!eqs.length)throw new Error('No se encontraron certificados de la app en esa carpeta');
  eqs.sort((a,b)=>(+a.certificado||0)-(+b.certificado||0));
  const nuevo=estadoNuevo();Object.assign(nuevo.cli,{nombre:g.nombre,contacto:g.contacto,direccion:g.direccion,telefono:g.telefono});
@@ -928,7 +936,7 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
-const VERSION='v69';
+const VERSION='v70';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1104,7 +1112,16 @@ let VISTA='',VISTA_PREV='';
 function vLogin(){
  return topbar('Google Drive','Sesión cerrada','cerrarLogin')+`<div class="content"><div class="card hero"><img src="icon-192.png" alt=""><h2 style="margin:12px 0 6px">Ingrese a Google Drive</h2><p class="muted small">Conéctese con la cuenta de Google de INTELMEDICA para seguir. Los datos tomados no se pierden: al conectarse vuelve a donde estaba.</p><button class="btn navy" data-a="conectar">Conectar con Google</button></div></div>`;
 }
+// v70: si un certificado se borró o se mandó a la papelera en Drive, el equipo vuelve a «Por generar».
+let VERIF=0,VERIF_ON=false;
+async function verificarGenerados(){if(VERIF_ON||!token||!navigator.onLine)return;const L=ST.eqs.filter(q=>q.hecho);if(!L.length)return;VERIF_ON=true;let n=0;
+ try{for(const q of L){const id=(/\/d\/([^/?#]+)/.exec(q.hecho)||[])[1];if(!id)continue;
+  try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,trashed`);if(m.trashed&&q.hecho){q.hecho='';q.err='';n++}}
+  catch(e){if(e instanceof AuthError)return;if(/Error 404/.test(e.message)&&q.hecho){q.hecho='';n++}}}}
+ finally{VERIF_ON=false}
+ if(n){guardar();if(!ST.editando&&!VISTA)render();toast(`${n} certificado(s) ya no estaban en Drive (papelera): quedan por generar`)}}
 function render(){
+ if(!VISTA&&!ST.editando&&(ST.paso==='equipos'||ST.paso==='generar')&&Date.now()-VERIF>60e3){VERIF=Date.now();setTimeout(()=>verificarGenerados().catch(()=>{}),300)}
  const V=VISTA==='login'?vLogin:VISTA==='ajustes'?vAjustes:VISTA==='historial'?vHistorial:VISTA==='instalar'?vInstalar:VISTA==='drive'?vDrive:ST.editando?vEditor:{cliente:vCliente,equipos:vEquipos,generar:vGenerar}[ST.paso]||vCliente;
  $('#app').innerHTML=V();
 }
