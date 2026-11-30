@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v66</title>
+<title>Metrología · Intelmedica v67</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -60,6 +60,7 @@ input:focus,select:focus{outline:2px solid var(--teal);border-color:var(--teal)}
 .lec input{margin:0;text-align:center;padding:10px 4px}.lec b{font-size:13px;color:var(--muted)}.lec .h{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600}
 .lec5{gap:4px}.lec5 input{font-size:14px;padding:10px 1px;letter-spacing:-.3px}
 .lec input.bad{background:#fde4e6;border-color:var(--danger);color:var(--danger);font-weight:800;outline-color:var(--danger)}
+.bloqF .rgDia{display:block;margin-top:6px;background:#fff;color:var(--navy,#0e2a47);border:0;font-weight:700}
 .bloqF{margin:14px 0 6px;padding:6px 10px;border-radius:8px;background:var(--navy,#0e2a47);color:#fff;font-weight:800;font-size:13px;letter-spacing:.3px}.bloqF:first-of-type{margin-top:0}.bloqF .muted{color:#c9d4e0;font-weight:600}
 .lec input.nr{background:#fff;color:#5b6b7b;font-weight:800;letter-spacing:.5px;font-style:italic}
 #nrBar{position:fixed;left:0;right:0;z-index:60;display:none;justify-content:flex-end;gap:8px;padding:6px 10px;background:#eef1f5;border-top:1px solid #d5dce4}#nrBar button{min-width:120px}
@@ -922,7 +923,7 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
-const VERSION='v66';
+const VERSION='v67';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -955,8 +956,9 @@ function vCliente(){
 // para todos). Equipos nuevos: q.fToma; los anteriores: el código del equipo (uid) guarda el instante en que se agregó.
 const fLocal=ms=>{const d=new Date(ms);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 const fechaEq=q=>{if(q.fToma)return q.fToma;const m=/^q([0-9a-z]{8})/.exec(q.id||''),t=m?parseInt(m[1],36):NaN;return t>1.6e12&&t<4e12?fLocal(t):(ST.gen.fecha||hoy())};
-const porFecha=(L,fila)=>{const F=[...new Set(L.map(fechaEq))].sort();if(F.length<2)return L.map(fila).join('');
- return F.map(f=>{const G=L.filter(q=>fechaEq(q)===f),pend=G.filter(q=>!q.hecho).length;return`<div class="bloqF">📅 Tomados el ${esc(f)} · ${G.length} equipo${G.length>1?'s':''}${pend?` <span class="muted">(${pend} por generar)</span>`:''}</div>`+G.map(fila).join('')}).join('')};
+const porFecha=(L,fila,extra)=>{ // v67: extra(f,G) → html adicional en el encabezado del bloque
+ const F=[...new Set(L.map(fechaEq))].sort();if(F.length<2)return L.map(fila).join('');
+ return F.map(f=>{const G=L.filter(q=>fechaEq(q)===f),pend=G.filter(q=>!q.hecho).length;return`<div class="bloqF">📅 Tomados el ${esc(f)} · ${G.length} equipo${G.length>1?'s':''}${pend?` <span class="muted">(${pend} por generar)</span>`:''}${extra?extra(f,G):''}</div>`+G.map(fila).join('')}).join('')};
 function vEquipos(){
  const t=T(),cuenta=k=>ST.eqs.filter(q=>(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
@@ -1018,7 +1020,7 @@ function vGenerar(){
  <div class="small">${[...new Set(ST.eqs.map(subCarpeta))].map(x=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(carpetaToma())}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
  <div class="muted small" style="margin-top:4px">Si las carpetas no existen, la app las crea.</div></div>
  <div class="card"><div class="card-title">Equipos</div>
- ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`)}
+ ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:''})}
  ${(n=>n&&listos?`<button class="btn ghost block" data-a="regenTodos" style="margin-top:6px">🔄 Regenerar todos (${n})</button><p class="muted small" style="margin:6px 0 0">Vuelve a generar los Excel ya generados con los datos actuales; en Drive se reemplazan.</p>`:'')(ST.eqs.filter(q=>q.hecho&&generable(q)).length)}
  <div class="status" id="estado"></div></div>
  ${inc?`<p class="muted small">${inc} equipo(s) incompleto(s) no se generan.</p>`:''}
@@ -1158,9 +1160,11 @@ const ACT={
  vacios1:async id=>{const q=ST.eqs.find(x=>x.id===id);if(await preguntarVacios(q))render();else irAVacios(q)},
  gen1:id=>run(async()=>{const q=ST.eqs.find(x=>x.id===id);if(!generable(q))return toast('Corrija o confirme las lecturas en rojo antes de generar','err');try{await generar(q,est);toast('Excel generado ✔')}catch(e){if(!(e instanceof AuthError)){q.err=e.message;guardar()}throw e}finally{render()}}),
  genTodos:()=>run(async()=>{for(const q of ST.eqs.filter(q=>!q.hecho&&!faltanFijos(q).length&&!vaciosOk(q))){if(!(await preguntarVacios(q)))return irAVacios(q)}render();const L=ST.eqs.filter(q=>generable(q)&&!q.hecho);let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;guardar()}render()}toast(`${n} de ${L.length} Excel generado(s) ✔`)}),
- regenTodos:()=>run(async()=>{const L=ST.eqs.filter(q=>q.hecho&&generable(q));if(!L.length)return;
-  if(!(await dialogo('Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
+ regenTodos:f=>run(async()=>{const dia=typeof f==='string'&&/^\d{4}-\d\d-\d\d$/.test(f)?f:'';const L=ST.eqs.filter(q=>q.hecho&&generable(q)&&(!dia||fechaEq(q)===dia));if(!L.length)return;
+  // v67: con «dia» solo los del bloque «Tomados el …» (botón 🔄 Regenerar este día del paso 3)
+  if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
   let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;q.hecho='';guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
+ regenDia:f=>ACT.regenTodos(f),
  // v65: desde el Paso 1. La toma actual queda en el 📋 Historial (con «↩ Volver a …») y se empieza en blanco.
  clienteNuevo:()=>{const cli=ST.cli.nombre.trim()||'este cliente';if(!confirm(`¿Empezar con un cliente nuevo?\n\nLa toma de ${cli} queda guardada en el 📋 Historial; puede volver a ella cuando quiera.`))return;
   if(!archivar(true)&&(ST.eqs.length||ST.cli.nombre.trim())&&!confirm('No se pudo guardar esta toma en el Historial (memoria llena). ¿Empezar de todas formas?'))return;
