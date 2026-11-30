@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v65</title>
+<title>Metrología · Intelmedica v66</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -110,7 +110,7 @@ const ARCHIVOS={
  mano:{nombre:'F-51-P-SC02 PLANTILLA MANOMETRO BAJA ALTA MANOVACUOMETRO V6.xlsx',busca:'PLANTILLA MANOMETRO',hoja:'DATOS PRIMARIOS MANOMETROS',lab:'Laboratorio de Metrología de INTELMEDICA CORP',
   celdas:{recepcion:'A7',fecha:'A10',nombre:'A15',contacto:'C15',direccion:'E15',telefono:'G15',certificado:'I15',tIni:'B20',tFin:'E20',hIni:'B21',hFin:'E21',equipo:'B24',serie:'F24',marca:'B25',activo:'F25',modelo:'B26',ubicacion:'F26',metrologo:'A31',lugar:'A34'},
   extra:[{k:'capacidad',l:'Capacidad máxima *',cell:'B27',num:true},{k:'unidades',l:'Unidades *',cell:'F27',opts:['psi','bar','kPa','MPa','mmHg','inHg','cmH2O','kgf/cm²']},{k:'resolucion',l:'Resolución *',cell:'B28',num:true}]},
- mon:{nombre:'F-34-P-SC02 PLANTILLA MONITOR MULTIPARAMETRO V3.xlsx',busca:'PLANTILLA MONITOR MULTIPARAMETRO',hoja:'MONITOR',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
+ mon:{fCert:'B9',nombre:'F-34-P-SC02 PLANTILLA MONITOR MULTIPARAMETRO V3.xlsx',busca:'PLANTILLA MONITOR MULTIPARAMETRO',hoja:'MONITOR',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B168',recepcion:'B189',fecha:'F189',certificado:'J189',tIni:'B193',tFin:'E193',hIni:'B195',hFin:'E195',equipo:'B199',serie:'F199',marca:'B201',activo:'F201',modelo:'B203',ubicacion:'F203'},
   extra:[{k:'ibp',l:'Presión invasiva (IBP) *',opts:['NO TIENE','CANAL 1','CANAL 1 Y 2']}]},
  vent:{nombre:'F-48-P-SC02 PLANTILLA VENTILADOR - MAQ. ANESTESIA V3.xlsx',busca:'PLANTILLA VENTILADOR',hoja:'VENTILADOR',
@@ -120,13 +120,13 @@ const ARCHIVOS={
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'G35',metrologo:'B125',recepcion:'B148',fecha:'F148',certificado:'I148',tIni:'B152',tFin:'E152',hIni:'B154',hFin:'E154',equipo:'B158',serie:'F158',marca:'B160',activo:'F160',modelo:'B162',ubicacion:'F162'}},
  // v56: plantillas nuevas (PLANTILLAS METROLOGIA › Plantillas en blanco; esfigmomanómetro de Plantillas Acreditado).
  // «carpeta»: si en Drive hay varias copias con el mismo nombre, se usa la de esa carpeta.
- pulsi:{nombre:"F-38-P-SC02 PLANTILLA PULSIOXIMETRO V4.xlsx",busca:"PLANTILLA PULSIOXIMETRO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PULSIOXIMETRO",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ pulsi:{fCert:'B9',nombre:"F-38-P-SC02 PLANTILLA PULSIOXIMETRO V4.xlsx",busca:"PLANTILLA PULSIOXIMETRO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PULSIOXIMETRO",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B96',recepcion:'B117',fecha:'F117',certificado:'J117',tIni:'B121',tFin:'E121',hIni:'B123',hFin:'E123',equipo:'B127',serie:'G127',marca:'B129',activo:'G129',modelo:'B131',ubicacion:'G131'}},
  nebu:{nombre:"F-36-P-SC02 PLANTILLA NEBULIZADOR V3.xlsx",busca:"PLANTILLA NEBULIZADOR",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PLANTILLA",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'H35',metrologo:'B90',recepcion:'B113',fecha:'F113',certificado:'I113',tIni:'B117',tFin:'E117',hIni:'B119',hFin:'E119',equipo:'B123',serie:'F123',marca:'B125',activo:'F125',modelo:'B127',ubicacion:'F127'}},
- holter:{nombre:"F-25-P-SC02 PLANTILLA HOLTER V3.xlsx",busca:"PLANTILLA HOLTER",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"HOLTER",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ holter:{fCert:'B9',nombre:"F-25-P-SC02 PLANTILLA HOLTER V3.xlsx",busca:"PLANTILLA HOLTER",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"HOLTER",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'H34',metrologo:'B92',recepcion:'B113',fecha:'F113',certificado:'J113',tIni:'B117',tFin:'E117',hIni:'B119',hFin:'E119',equipo:'B123',serie:'G123',marca:'B125',activo:'G125',modelo:'B127',ubicacion:'G127'}},
- tens:{nombre:"F-19-P-SC02 PLANTILLA ELECTROESTIMULADOR - TENS (Osciloscipio) V3.xlsx",busca:"TENS (Osciloscipio)",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"TENS",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
+ tens:{fCert:'C9',nombre:"F-19-P-SC02 PLANTILLA ELECTROESTIMULADOR - TENS (Osciloscipio) V3.xlsx",busca:"TENS (Osciloscipio)",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"TENS",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'H35',metrologo:'B99',recepcion:'B119',fecha:'F119',certificado:'I119',tIni:'B123',tFin:'E123',hIni:'B125',hFin:'E125',equipo:'B129',serie:'G129',marca:'B131',activo:'G131',modelo:'B133',ubicacion:'G133'},extra:[{k:'canales',l:'Canales del equipo *',opts:['1','2']}]},
  ecg:{nombre:"F-18-P-SC02 PLANTILLA ELECTROCARDIOGRAFO V3.xlsx",busca:"PLANTILLA ELECTROCARDIOGRAFO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"EKG",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B133',recepcion:'B154',fecha:'F154',certificado:'I154',tIni:'B158',tFin:'E158',hIni:'B160',hFin:'E160',equipo:'B164',serie:'F164',marca:'B166',activo:'F166',modelo:'B168',ubicacion:'F168'}},
@@ -134,13 +134,13 @@ const ARCHIVOS={
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B161',recepcion:'B181',fecha:'F181',certificado:'I181',tIni:'B185',tFin:'E185',hIni:'B187',hFin:'E187',equipo:'B191',serie:'F191',marca:'B193',activo:'F193',modelo:'B195',ubicacion:'F195'},extra:[{k:'emax',l:'Energía máxima del desfibrilador (J) *',cell:'B202',opts:['360','200'],nom:true}]},
  espiro:{nombre:"F-21-P-SC02 PLANTILLA ESPIROMETRO V2.xlsx",busca:"PLANTILLA ESPIROMETRO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"ESPIROMETRO",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'G35',metrologo:'B91',recepcion:'B114',fecha:'F114',certificado:'H114',tIni:'B118',tFin:'E118',hIni:'B120',hFin:'E120',equipo:'B124',serie:'F124',marca:'B126',activo:'F126',modelo:'B128',ubicacion:'F128'}},
- bisturi:{nombre:"F-17-P-SC02 PLANTILLA ELECTROBISTURI V3.xlsx",busca:"PLANTILLA ELECTROBISTURI",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PLANTILLA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ bisturi:{fCert:'B9',nombre:"F-17-P-SC02 PLANTILLA ELECTROBISTURI V3.xlsx",busca:"PLANTILLA ELECTROBISTURI",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PLANTILLA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B133',recepcion:'B156',fecha:'F156',certificado:'J156',tIni:'B160',tFin:'E160',hIni:'B162',hFin:'E162',equipo:'B166',serie:'G166',marca:'B168',activo:'G168',modelo:'B170',ubicacion:'G170'},extra:[{k:'pCorte',l:'Potencia máx. corte puro (W) *',cell:'D179',num:true,nom:true},{k:'pBlend',l:'Potencia máx. blend (W) *',cell:'D192',num:true,nom:true},{k:'pCoag',l:'Potencia máx. coagulación (W) *',cell:'D205',num:true,nom:true},{k:'pBip',l:'Potencia máx. bipolar (W) *',cell:'D218',num:true,nom:true}]},
- bomba:{nombre:"F-06-P-SC02 PLANTILLA BOMBA DE INFUSIÓN DOBLE CANAL V3.xlsx",busca:"PLANTILLA BOMBA DE INFUSI",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"BOMBA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ bomba:{fCert:'D9',nombre:"F-06-P-SC02 PLANTILLA BOMBA DE INFUSIÓN DOBLE CANAL V3.xlsx",busca:"PLANTILLA BOMBA DE INFUSI",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"BOMBA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'I14',direccion:'B16',telefono:'I16',lugar:'K33',metrologo:'B120',recepcion:'D141',fecha:'H141',certificado:'M141',tIni:'D145',tFin:'G145',hIni:'D147',hFin:'G147',equipo:'D151',serie:'I151',marca:'D153',activo:'I153',modelo:'D155',ubicacion:'I155'},extra:[{k:'canales',l:'Canales de la bomba *',opts:['1','2']}]},
- tensio:{nombre:"F-39-P-SC02 PLANTILLA TENSIOMETRO DIGITAL V4.xlsx",busca:"PLANTILLA TENSIOMETRO DIGITAL",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"TENSIOMENTRO DIGITAL",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ tensio:{fCert:'B9',nombre:"F-39-P-SC02 PLANTILLA TENSIOMETRO DIGITAL V4.xlsx",busca:"PLANTILLA TENSIOMETRO DIGITAL",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"TENSIOMENTRO DIGITAL",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B101',recepcion:'B123',fecha:'F123',certificado:'J123',tIni:'B127',tFin:'E127',hIni:'B129',hFin:'E129',equipo:'B133',serie:'G133',marca:'B135',activo:'G135',modelo:'B137',ubicacion:'G137'}},
- incu:{nombre:"F-27-P-SC02 PLANTILLA INCUBADORA PEDIATRICA - CUNA CALOR RADIANTE V3.xlsx",busca:"PLANTILLA INCUBADORA",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"INCUBADORA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ incu:{fCert:'B9',nombre:"F-27-P-SC02 PLANTILLA INCUBADORA PEDIATRICA - CUNA CALOR RADIANTE V3.xlsx",busca:"PLANTILLA INCUBADORA",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"INCUBADORA",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B151',recepcion:'B172',fecha:'F172',certificado:'J172',tIni:'B176',tFin:'E176',hIni:'B178',hFin:'E178',equipo:'B182',serie:'F182',marca:'B184',activo:'F184',modelo:'B186',ubicacion:'F186'}},
  // v58: ecógrafo, una hoja por transductor; cada hoja es un certificado completo (mismo N.º en todas). Ver TX_ECO.
  // v62: DEA (desfibrilador externo automático), una medida por carga
@@ -600,7 +600,9 @@ async function generarEq(q,est){
   // v58: ecógrafo → los datos generales van en la hoja de cada transductor elegido; «HOJA!celda» va solo a esa hoja
   const HJ=t.hojas?t.hojas(q):[hoja],tH=n=>(meta.sheets.find(s=>s.properties.title.trim()===String(n).trim())||{properties:{title:n}}).properties.title,d=[],put=(a,v)=>{const m=/^(.+)!([A-Z]+\d+)$/.exec(a);if(m)d.push({range:`'${tH(m[1])}'!${m[2]}`,values:[[v]]});else HJ.forEach(h=>d.push({range:`'${h}'!${a}`,values:[[v]]}))},tx=v=>/^[0-9+\-=.,]/.test(v)?"'"+v:v,txt=v=>{v=MAY(v).trim();return v===''?'NI':tx(v)};
   put(C.nombre,tx(MAY(K.nombre).trim()));put(C.contacto,tx(MAY(K.contacto).trim()));put(C.direccion,tx(MAY(K.direccion).trim()));put(C.telefono,tx(MAY(K.telefono).trim()));
-  put(C.lugar,G.lugar==='En Sitio'?'EN SITIO':MAY(a.lab));if(G.metrologo)put(C.metrologo,MAY(G.metrologo));put(C.recepcion,G.recepcion);put(C.fecha,G.fecha);put(C.certificado,"'"+cert(q));
+  put(C.lugar,G.lugar==='En Sitio'?'EN SITIO':MAY(a.lab));if(G.metrologo)put(C.metrologo,MAY(G.metrologo));put(C.recepcion,G.recepcion);
+  // v66: fecha de calibración = día en que se tomó el equipo (fechaEq). fCert: plantillas cuyo certificado toma la fecha de la celda de recepción.
+  const fT=fechaEq(q);put(C.fecha,fT);if(a.fCert)put(a.fCert,fT);put(C.certificado,"'"+cert(q));
   ['tIni','tFin','hIni','hFin'].forEach(k=>{const n=num(q[k]);put(C[k],n===null?'':n)});
   put(C.equipo,txt(q.equipo));put(C.serie,txt(q.serie));put(C.marca,txt(q.marca));put(C.activo,txt(q.activo));put(C.modelo,txt(q.modelo));put(C.ubicacion,txt(q.ubicacion));
   (a.extra||[]).filter(x=>x.cell&&(!x.cond||x.cond(q))).forEach(x=>put(x.cell,x.texto?txt(q[x.k]):x.num?(capNeg(x,q)&&num(q[x.k])!==null?-Math.abs(num(q[x.k])):num(q[x.k])):String(q[x.k]||'')));
@@ -830,6 +832,7 @@ function equipoDesdeExcel(k,V,file){const t=TIPOS[k],a=ARCHIVOS[t.archivo],C=a.c
  q.mpa=k==='mvac'&&(q.unidades==='kPa'||q.unidades==='MPa');q.conf=true;
  const g={nombre:strV(V[C.nombre]),contacto:strV(V[C.contacto]),direccion:strV(V[C.direccion]),telefono:strV(V[C.telefono]),
   lugar:/sitio/i.test(strV(V[C.lugar]))?'En Sitio':LUGARES[1],metrologo:strV(V[C.metrologo]),recepcion:fechaDe(V[C.recepcion]),fecha:fechaDe(V[C.fecha])};
+ if(g.fecha)q.fToma=g.fecha; // v66: al recuperar, conserva el día de toma del certificado
  return{q,g}}
 async function recuperarDeDrive(carpeta,est){
  const subs=await driveList(`'${dq(carpeta.id)}' in parents and mimeType='${FOLDER}' and trashed=false`);const eqs=[];let g=null,n=0,fallos=0;
@@ -919,7 +922,7 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
-const VERSION='v65';
+const VERSION='v66';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
