@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v70</title>
+<title>Metrología · Intelmedica v71</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -936,7 +936,75 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
-const VERSION='v70';
+/* ============ v71: 📷 Leer etiqueta (marca, modelo y serie) con la cámara — OCR en el celular (Tesseract.js) ============
+   La primera vez descarga el lector (~4 MB) desde cdn.jsdelivr.net; después queda en el caché del celular.
+   La app PROPONE marca, modelo y serie; el usuario corrige o toca una línea leída y confirma («Usar estos datos»). */
+let tessP=null,tessW=null;
+const cargarTess=()=>window.Tesseract?Promise.resolve(window.Tesseract):(tessP=tessP||new Promise((ok,ko)=>{const s=document.createElement('script');
+ s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=()=>ok(window.Tesseract);s.onerror=()=>{tessP=null;ko(new Error('No se pudo cargar el lector de etiquetas. Revise el internet (solo la primera vez).'))};document.head.appendChild(s)}));
+let ocrProg=null;
+async function lectorOCR(){if(tessW)return tessW;const T_=await cargarTess();
+ tessW=await T_.createWorker('eng',1,{logger:m=>{if(ocrProg&&m&&m.status)ocrProg(m)}});return tessW}
+// Foto → canvas en escala de grises con más contraste (mejora la lectura de etiquetas plateadas o con brillo)
+async function prepFoto(file){const url=URL.createObjectURL(file);try{const img=await new Promise((ok,ko)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ko(new Error('No se pudo abrir la foto'));i.src=url});
+ const k=Math.min(1,2000/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.round(img.naturalWidth*k),h=Math.round(img.naturalHeight*k);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+ const d=x.getImageData(0,0,w,h),p=d.data;let mn=255,mx=0;for(let i=0;i<p.length;i+=4){const g=.299*p[i]+.587*p[i+1]+.114*p[i+2];p[i]=g;if(g<mn)mn=g;if(g>mx)mx=g}
+ const r=Math.max(1,mx-mn);for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(p[i]-mn)*255/r));p[i]=p[i+1]=p[i+2]=g}
+ x.putImageData(d,0,0);return c}finally{URL.revokeObjectURL(url)}}
+const MARCAS_BASE=['MINDRAY','PHILIPS','GE','GE HEALTHCARE','DRAGER','DRÄGER','DRAEGER','NELLCOR','COVIDIEN','MEDTRONIC','ZOLL','NIHON KOHDEN','EDAN','COMEN','CONTEC','WELCH ALLYN','BAXTER','B. BRAUN','BRAUN','FRESENIUS','SCHILLER','OMRON','RIESTER','ALPK2','GENTEC','AMVEX','OHIO','IMETAN','WIKA','BIRD','VYAIRE','CAREFUSION','RESMED','SIEMENS','SAMSUNG','TOSHIBA','CANON','ESAOTE','SONOSCAPE','CHISON','HITACHI','ALOKA','LIFEGAIN','MEDIANA','BLT','CBMTEC','ACARE','MCARE','SMAF','PULMO-MED','PULMOMED','MASIMO','SPACELABS','DATEX','OHMEDA','HAMILTON','NEWPORT','BIOLIGHT','YUWELL','DEVILBISS','THOMAS','ATMOS','LAERDAL','CARDIOLINE','BIONET','ARTEMA','BTL','MAXTEC','HUDSON','PRECISION MEDICAL','ERBE','VALLEYLAB','CONMED','ELLMAN','ATOM','GINEVRI','FANEM','MEDIX','HILL-ROM','STRYKER','NONIN','CHOICEMMED','PRIMEDIC','METRAX','CARDIAC SCIENCE','PHYSIO-CONTROL','DEFIBTECH','HEYER','FUKUDA','INNOMED','BURDICK','MORTARA','TERUMO','SMITHS','MEDCAPTAIN','LEISTUNG','AEONMED','PENLON','DIXION','HEAL FORCE','CONTROLMED','ELEKTA'];
+function marcasConocidas(){const S=new Set(MARCAS_BASE);const add=v=>{v=MAY(String(v||'').trim());if(v.length>=2&&v!=='NI'&&v!=='N/A')S.add(v)};
+ (ST.eqs||[]).forEach(q=>add(q.marca));try{(HIST||[]).forEach(h=>((h.st&&h.st.eqs)||h.eqs||[]).forEach(q=>add(q.marca)))}catch(e){}
+ return[...S].sort((a,b)=>b.length-a.length)}
+const ocrN=s=>MAY(String(s||'')).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]/g,'');
+// Limpia el valor leído: quita símbolos sueltos del principio/fin
+const ocrV=s=>String(s||'').replace(/^[\s:.#\-–—=|_]+/,'').replace(/[\s|_.,;:]+$/,'').trim();
+function parseEtiqueta(texto){
+ const L=String(texto||'').split(/\n+/).map(x=>x.replace(/\s+/g,' ').trim()).filter(x=>x.length>=2);
+ const r={marca:'',modelo:'',serie:''};
+ const RS=/(?:\bS\s*\/\s*N\b|\bSN\b|\bSER(?:IAL|IE)?(?:\s*(?:NO|NUMBER|N[º°O]|#))?\b|\bN[º°O]?\s*(?:DE\s*)?SERIE\b|\bNS\b)\s*[:.#\-]?\s*([A-Z0-9][A-Z0-9\-\/.]{2,})/i;
+ const RM=/(?:\bMOD(?:EL|ELO)?\b\.?|\bTYPE\b|\bTIPO\b|\bREF\b)\s*(?:NO\.?|N[º°O])?\s*[:.#\-]?\s*([A-Z0-9][A-Z0-9\-\/.+ ]{1,24})/i;
+ const RF=/(?:\bMARCA\b|\bBRAND\b|\bMANUFACTURER\b|\bFABRICANTE\b|\bMFR\b|\bMANUFACTURED BY\b)\s*[:.\-]?\s*([A-Z][A-Z0-9&.\- ]{1,30})/i;
+ for(const l of L){
+  if(!r.serie){const m=RS.exec(l);if(m)r.serie=ocrV(m[1])}
+  if(!r.modelo){const m=RM.exec(l);if(m&&!/^(NO|N)$/i.test(m[1].trim()))r.modelo=ocrV(m[1]).split(/\s{2,}/)[0]}
+  if(!r.marca){const m=RF.exec(l);if(m){const v=ocrV(m[1]),n=ocrN(v),K=marcasConocidas().find(b=>ocrN(b).length>=3&&n.includes(ocrN(b)));r.marca=K||v}}}
+ if(!r.marca){const MB=marcasConocidas().map(b=>[b,ocrN(b)]).filter(x=>x[1].length>=2);
+  // la marca suele ir arriba: gana la primera línea que contenga una marca conocida (y en ella, la más larga)
+  for(const l of L){const n=ocrN(l),M=MB.find(([b,x])=>x.length>=3?n.includes(x):n===x);if(M){r.marca=M[0];break}}}
+ return{lineas:L,...Object.fromEntries(Object.entries(r).map(([k,v])=>[k,MAY(v)]))}}
+async function leerEtiqueta(file){
+ const q=ST.eqs.find(x=>x.id===ST.editando);if(!q||!file)return;
+ const ov=document.createElement('div');ov.className='dlg-fondo';ov.innerHTML=`<div class="dlg"><div class="dlg-t">📷 Leyendo etiqueta…</div><div class="dlg-b"><p id="ocrEst">Preparando la foto…</p><div class="muted small">La primera vez se descarga el lector (unos 4 MB); después es más rápido.</div></div></div>`;document.body.appendChild(ov);
+ const setE=t=>{const e=ov.querySelector('#ocrEst');if(e)e.textContent=t};
+ let res=null,foto='';
+ try{const c=await prepFoto(file);foto=c.toDataURL('image/jpeg',.6);
+  ocrProg=m=>setE(m.status==='recognizing text'?`Leyendo texto… ${Math.round((m.progress||0)*100)} %`:/load|initializ/i.test(m.status)?`Cargando el lector… ${Math.round((m.progress||0)*100)} %`:'Preparando…');
+  const w=await lectorOCR();const {data}=await w.recognize(c);res=parseEtiqueta(data.text||'')}
+ catch(e){ov.remove();ocrProg=null;toast(e.message||String(e),'err');return}
+ ov.remove();ocrProg=null;
+ const sel={marca:res.marca||q.marca||'',modelo:res.modelo||q.modelo||'',serie:res.serie||q.serie||''};let foco='marca';
+ const campo=(k,l)=>`<label style="display:block;margin:6px 0">${l}${res[k]?' <span class="small" style="color:#0a7d3b">· leído</span>':''}<input data-ocr="${k}" value="${esc(sel[k])}" autocomplete="off"></label>`;
+ const html=`${foto?`<img src="${foto}" style="width:100%;max-height:110px;object-fit:contain;border-radius:8px;background:#eee;margin-bottom:6px">`:''}
+  <div class="small muted" style="margin-bottom:4px">Revise y corrija. Para pasar una línea leída a una casilla, toque la casilla y luego la línea.</div>
+  ${campo('marca','Fabricante / marca')}${campo('modelo','Modelo')}${campo('serie','Serie')}
+  <div class="small" style="margin:8px 0 4px"><b>Texto leído</b> (toque para usar):</div>
+  <div class="ocrLs" style="display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto">${res.lineas.length?res.lineas.map((l,i)=>`<button type="button" class="ocrL" data-ol="${i}" style="border:1px solid #c9d3de;background:#f4f7fa;border-radius:8px;padding:5px 8px;font-size:13px;text-align:left">${esc(l)}</button>`).join(''):'<span class="muted small">No se leyó texto. Tome la foto más cerca, de frente y sin brillo.</span>'}</div>`;
+ const p=dialogo('📷 Datos de la etiqueta',html,[{t:'✔ Usar estos datos',v:'ok',cls:'navy'},{t:'📷 Tomar otra foto',v:'otra',cls:'ghost'},{t:'Cancelar',v:'',cls:'ghost'}]);
+ const d=[...document.querySelectorAll('.dlg-fondo')].pop();
+ if(d){const dl=d.querySelector('.dlg');if(dl){dl.style.maxHeight='92vh';dl.style.overflowY='auto'}
+  d.querySelectorAll('[data-ocr]').forEach(i=>{i.addEventListener('focus',()=>{foco=i.dataset.ocr});i.addEventListener('input',()=>{sel[i.dataset.ocr]=i.value})});
+  d.querySelectorAll('[data-ol]').forEach(b=>b.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();const l=res.lineas[+b.dataset.ol];
+   // si la línea trae «SN: 123», «MODEL: X»… se usa solo el valor
+   const pr=parseEtiqueta(l),v=pr[foco]||ocrV(l.replace(/^[^:]{1,25}:\s*/,''))||l;
+   const i=d.querySelector(`[data-ocr="${foco}"]`);if(i){i.value=MAY(v);sel[foco]=i.value;const ks=['marca','modelo','serie'],n=ks[ks.indexOf(foco)+1];if(n){foco=n;d.querySelector(`[data-ocr="${n}"]`)?.focus()}}}))}
+ const v=await p;
+ if(v==='otra'){const f=$('#ocrFile');if(f){f.value='';f.click()}return}
+ if(v!=='ok')return;
+ let n=0;for(const k of['marca','modelo','serie']){const x=MAY(String(sel[k]||'').trim());if(x&&x!==q[k]){q[k]=x;n++}}
+ guardar();render();toast(n?`Etiqueta: ${n} dato(s) puestos ✔`:'Sin cambios')}
+
+const VERSION='v71';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1014,7 +1082,8 @@ function vEditor(){
  <div class="card"><div class="card-title">Certificado e identificación</div>
  <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
- <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div></div>
+ <label class="btn ghost block" for="ocrFile" style="margin:0 0 10px;text-align:center">📷 Leer etiqueta (marca, modelo, serie)</label><input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
+  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
  <div class="g2">${qi('tIni','Temp. inicial (°C)','inputmode="decimal"')}${qi('tFin','Temp. final (°C)','inputmode="decimal"')}${qi('hIni','HR inicial (%)','inputmode="decimal"')}${qi('hFin','HR final (%)','inputmode="decimal"')}</div></div>
  ${(A(q).extra||[]).length?`<div class="card"><div class="card-title">Datos del instrumento</div><div class="g2">${A(q).extra.filter(x=>!x.cond||x.cond(q)).map(x=>x.opts?`<label>${x.l}<select data-q="${x.k}"><option value="">—</option>${x.opts.map(o=>`<option ${q[x.k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`:capNeg(x,q)?`<label>${x.l}<div class="negw"><span>−</span><input data-q="${x.k}" value="${esc(String(q[x.k]||'').replace(/^\s*[-−]\s*/,''))}" inputmode="decimal" placeholder="Ej. 30"></div></label>`:qi(x.k,x.l,x.texto?'':'inputmode="decimal"')).join('')}</div></div>`:''}
@@ -1246,6 +1315,7 @@ document.addEventListener('input',ev=>{
  guardar();
 });
 document.addEventListener('change',ev=>{
+ if(ev.target.id==='ocrFile'){const f=ev.target.files&&ev.target.files[0];if(f)leerEtiqueta(f);return} // v71
  const el=ev.target,d=el.dataset;
  if(d.q&&el.tagName==='SELECT'){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q[d.q]=el.value;q.hecho='';migrarMPa(q);guardar();render()}return}
  if(d.q&&el.tagName==='INPUT'){const q=ST.eqs.find(x=>x.id===ST.editando),x=q&&(A(q).extra||[]).find(e=>e.k===d.q);if(x&&x.nom){guardar();const y=scrollY;render();scrollTo(0,y)}return}   // v56: potencia máxima → nominales
