@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v67</title>
+<title>Metrología · Intelmedica v69</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -291,6 +291,8 @@ let tt;function toast(m,cls=''){const t=$('#toast');t.textContent=m;t.className=
 const KEY='metrologia_intelmedica_v1';
 function estadoNuevo(){return{paso:'cliente',tpl:'',cli:{nombre:'',contacto:'',direccion:'',telefono:''},gen:{recepcion:hoy(),fecha:hoy(),lugar:'En Sitio',metrologo:METROLOGOS[0]},eqs:[],editando:'',carpeta:null}}
 let ST=Object.assign(estadoNuevo(),loadLS(KEY)||{});
+// v69: al abrir la app en un día nuevo, la fecha de calibración del Paso 1 pasa a ser la de hoy (la recepción no cambia)
+if(ST.gen&&(!ST.gen.fecha||ST.gen.fecha<hoy()))ST.gen.fecha=hoy();
 let AJ=Object.assign({mant:CONFIG.MANTENIMIENTOS,comp:CONFIG.COMPARTIDOS,tplIds:{}},loadLS(KEY+'_aj')||{});
 // Última vez que se usó la app (para distinguir «abrir la app» de una recarga del iPhone al volver a ella).
 const UKEY=KEY+'_uso';let usoMarcado=0;
@@ -374,10 +376,10 @@ function eqNuevo(prev){const t=T(),v={},mismo=prev&&(prev.tpl||ST.tpl)===ST.tpl;
 (function migrar(){let c=false;(ST.eqs||[]).forEach(q=>{if(q.v||!q.nom)return;q.v={};['B','C','D'].forEach((col,j)=>{q.v[col+'149']=String(q.nom[j]??'');(q.lec[j]||[]).forEach((x,i)=>q.v[col+(150+i)]=x)});delete q.nom;delete q.lec;c=true});if(c&&!ST.tpl)ST.tpl='flujo'})();
 // N.º de certificado: sticker NO acreditado → número-AA (año de calibración), p. ej. 42710-26;
 // sticker ACREDITADO → solo el número, p. ej. 42710.
-const aa=()=>(ST.gen.fecha||hoy()).slice(2,4);
-const cert=q=>{const s=String(q.certificado||'').trim().replace(/\s+/g,'');if(!s)return'';const m=/^(\d+)(?:-(\d{2}))?$/.exec(s);if(!m)return s;return q.acred==='si'?m[1]:m[1]+'-'+(m[2]||aa())};
+const aa=q=>((q&&fechaEq(q))||ST.gen.fecha||hoy()).slice(2,4); // v69: año del día de toma del equipo
+const cert=q=>{const s=String(q.certificado||'').trim().replace(/\s+/g,'');if(!s)return'';const m=/^(\d+)(?:-(\d{2}))?$/.exec(s);if(!m)return s;return q.acred==='si'?m[1]:m[1]+'-'+(m[2]||aa(q))};
 // Sticker no acreditado: lo que va después del guion debe ser el año de calibración (AA). Si no, rojo y no se genera.
-const certAnioOk=q=>{if(q.acred!=='no')return true;const m=/^\d+-(\d*)$/.exec(String(q.certificado||'').trim().replace(/\s+/g,''));return!m||m[1]===aa()};
+const certAnioOk=q=>{if(q.acred!=='no')return true;const m=/^\d+-(\d*)$/.exec(String(q.certificado||'').trim().replace(/\s+/g,''));return!m||m[1]===aa(q)};
 const certOk=q=>certAnioOk(q)&&(q.acred==='si'?/^\d+$/.test(cert(q)):q.acred==='no'&&/^\d+-\d{2}$/.test(cert(q)));
 // N.º de dígitos del certificado: se compara con los demás certificados de la toma con el MISMO tipo de sticker
 // (acreditado / no acreditado). Si tiene más o menos dígitos que la mayoría, se marca en rojo (aviso, no bloquea).
@@ -430,7 +432,7 @@ const vacios=q=>{const t=T(q),L=[];
  const pc=pocos(q);PUNTOS(t,q).filter(p=>obligatorio(t,q,p)&&!pc.includes(p)).forEach(p=>p.lec.forEach(l=>{if(val(q,l.cell)===null&&!esNR(q,l.cell))L.push(l.cell)}));
  return L};
 const vaciosOk=q=>{const v=vacios(q);return!v.length||q.vaciosOk===v.join(';')};
-const faltan=q=>[!q.acred&&'tipo de sticker (acreditado / no acreditado)',!String(q.certificado).trim()&&'N.º de certificado',q.acred&&String(q.certificado).trim()&&!certOk(q)&&(!certAnioOk(q)?`año del certificado (después del guion debe ir -${aa()})`:q.acred==='si'?'N.º de certificado válido (solo números)':'N.º de certificado válido (número-AA)'),certRep(q)&&'certificado repetido',!String(q.serie).trim()&&'serie',...faltaExtra(q,vaciosOk(q)),...(T(q).valida?T(q).valida(q):[]),(n=>n&&'el punto 2 necesita sus 4 lecturas, sin NR (de él sale el factor k de todo el certificado)')(pocos(q).length),!vaciosOk(q)&&faltaProg(q)&&'valores nominales',!vaciosOk(q)&&(n=>n&&n+' lectura(s)')(faltanLec(q))].filter(Boolean);
+const faltan=q=>[!q.acred&&'tipo de sticker (acreditado / no acreditado)',!String(q.certificado).trim()&&'N.º de certificado',q.acred&&String(q.certificado).trim()&&!certOk(q)&&(!certAnioOk(q)?`año del certificado (después del guion debe ir -${aa(q)})`:q.acred==='si'?'N.º de certificado válido (solo números)':'N.º de certificado válido (número-AA)'),certRep(q)&&'certificado repetido',!String(q.serie).trim()&&'serie',...faltaExtra(q,vaciosOk(q)),...(T(q).valida?T(q).valida(q):[]),(n=>n&&'el punto 2 necesita sus 4 lecturas, sin NR (de él sale el factor k de todo el certificado)')(pocos(q).length),!vaciosOk(q)&&faltaProg(q)&&'valores nominales',!vaciosOk(q)&&(n=>n&&n+' lectura(s)')(faltanLec(q))].filter(Boolean);
 // Lo que falta SIN contar los campos vacíos de la toma de datos (para saber si solo faltan esos).
 const faltanFijos=q=>{const o=q.vaciosOk;q.vaciosOk=vacios(q).join(';');const f=faltan(q);q.vaciosOk=o;return f};
 const completo=q=>!faltan(q).length;
@@ -582,7 +584,7 @@ async function generarEq(q,est){
  if(!confirmado(q))throw new Error('Hay lecturas fuera de ±10 % sin corregir ni confirmar');
  est('Buscando la carpeta del cliente…');
  // Destino: Documentos compartidos › METROLOGIA › FECHA CLIENTE › tipo de equipo (las carpetas se crean si no existen).
- const cMet=await subcarpeta(AJ.comp||CONFIG.COMPARTIDOS,CONFIG.CARPETA_METRO),cAnio=await subcarpeta(await carpetaTomaId(cMet),subCarpeta(q));
+ const cMet=await subcarpeta(AJ.comp||CONFIG.COMPARTIDOS,CONFIG.CARPETA_METRO),cAnio=await subcarpeta(await carpetaTomaId(cMet,fechaEq(q)),subCarpeta(q));
  await limpiarTemporales();
  est('Copiando la plantilla oficial…');
  const tpl=await plantilla(q);
@@ -590,7 +592,7 @@ async function generarEq(q,est){
  // Sin marca: la serie; sin serie: el código (N.º interno). «NI», «N/A»… cuentan como vacío.
  const tiene=v=>{const x=String(v||'').trim();return x&&!/^(ni|n\/?a|na|no|-+|s\/?n|sin.*)$/i.test(x)?x:''};
  const ident=tiene(q.marca)||tiene(q.serie)||tiene(q.activo)||'NI';
- const nombre=nombreCorto(cert(q),String(q.equipo||'').trim()||t.tipo.replace(/ \/.*$/,''),ident,String(K.nombre||'').trim(),G.fecha||'');
+ const nombre=nombreCorto(cert(q),String(q.equipo||'').trim()||t.tipo.replace(/ \/.*$/,''),ident,String(K.nombre||'').trim(),fechaEq(q)); // v68: fecha del nombre = día de toma del equipo
  const tmp=await subir(tpl,{name:nombre+' (temporal)',mimeType:GSHEET},MIME_XLSX);
  try{
   const meta=await api(SH+tmp.id+'?fields=sheets.properties(sheetId,title,hidden)');
@@ -634,7 +636,10 @@ async function generarEq(q,est){
   // en vez de dejar dos archivos.
   let destino=ex[0]?.id;
   if(!destino){const ant=(/\/d\/([^/?#]+)/.exec(q.hecho||'')||[])[1];
-   if(ant)try{const m=await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&fields=id,parents,trashed`);if(!m.trashed&&(m.parents||[]).includes(cAnio))destino=ant}catch(e){if(e instanceof AuthError)throw e}}
+   if(ant)try{const m=await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&fields=id,parents,trashed`);if(!m.trashed){
+    // v69: si el archivo quedó en la carpeta de otro día (antes todo iba en la fecha del Paso 1), se MUEVE a la carpeta de su día
+    if(!(m.parents||[]).includes(cAnio)){try{await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&addParents=${encodeURIComponent(cAnio)}&removeParents=${encodeURIComponent((m.parents||[]).join(','))}&fields=id`,{method:'PATCH',body:'{}'});destino=ant}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo mover el archivo anterior',e)}}
+    else destino=ant}}catch(e){if(e instanceof AuthError)throw e}}
   const fx=await subir(blob,{name:nombre+'.xlsx',parents:[cAnio]},MIME_XLSX,destino);
   q.hecho=`https://drive.google.com/file/d/${fx.id}/view`;q.err='';q.cel='';q.archivo=nombre+'.xlsx';q.fGen=ST.gen.fecha||hoy();guardar();
   idbPut(q.id,{name:nombre+'.xlsx',blob}).catch(()=>{});
@@ -786,10 +791,10 @@ const CLI_MAX=40;
 function clienteCorto(c){c=abrevSiempre(MAY(String(c||'').trim()).replace(/\s+/g,' '));if(c.length<=CLI_MAX)return c;
  c=abreviar(c);if(c.length<=CLI_MAX)return c;const p=c.split(' ');while(p.length>2&&p.join(' ').length>CLI_MAX)p.pop();return p.join(' ')}
 const limpiaCarpeta=x=>MAY(x).replace(/[\\/:*?"<>|#%]+/g,'-').replace(/\s+/g,' ').trim();
-const carpetaToma=()=>limpiaCarpeta(`${ST.gen.fecha||hoy()} ${clienteCorto(ST.cli.nombre)||'SIN CLIENTE'}`);
-const carpetaTomaLarga=()=>limpiaCarpeta(`${ST.gen.fecha||hoy()} ${ST.cli.nombre||'SIN CLIENTE'}`);
+const carpetaToma=f=>limpiaCarpeta(`${f||ST.gen.fecha||hoy()} ${clienteCorto(ST.cli.nombre)||'SIN CLIENTE'}`);
+const carpetaTomaLarga=f=>limpiaCarpeta(`${f||ST.gen.fecha||hoy()} ${ST.cli.nombre||'SIN CLIENTE'}`);
 // v53: si ya existe la carpeta con el nombre completo (creada antes), se RENOMBRA al nombre abreviado (no se parte la toma en dos).
-async function carpetaTomaId(cMet){const corto=carpetaToma(),largo=carpetaTomaLarga();
+async function carpetaTomaId(cMet,f){const corto=carpetaToma(f),largo=carpetaTomaLarga(f); // v69: f = día de toma del equipo → una carpeta por día
  if(corto!==largo){const fs=await driveList(`'${dq(cMet)}' in parents and mimeType='${FOLDER}' and trashed=false`);
   const c=fs.find(x=>norm(x.name)===norm(corto));if(c)return c.id;
   const f=fs.find(x=>norm(x.name)===norm(largo));
@@ -923,7 +928,7 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
-const VERSION='v67';
+const VERSION='v69';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -970,7 +975,7 @@ function vEquipos(){
  <button class="btn block" data-a="agregar">+ Agregar ${esc(t.tipo.toLowerCase())}</button></div></div>
  <div class="bottom"><div class="in"><button class="btn ghost" data-a="atrasCliente">‹ Cliente</button><button class="btn navy" data-a="paso" data-id="generar" ${ST.eqs.length?'':'disabled'}>Generar →</button></div></div>`;
 }
-const certPrev=q=>!String(q.certificado).trim()?'':certRep(q)?`<span style="color:var(--danger);font-weight:700">⚠ El certificado ${esc(cert(q))} ya está en otro equipo</span>`:!q.acred?'<span class="muted">Elija primero si el sticker es acreditado o no acreditado.</span>':certOk(q)?`Quedará: <span class="${certCls(q)}">${esc(cert(q))}</span>${certDigOk(q)?'':`<br><span style="color:var(--danger);font-weight:700">⚠ Tiene ${digCert(q)} dígitos y los demás certificados ${q.acred==='si'?'acreditados':'no acreditados'} de esta toma tienen ${digEsperados(q).join(' o ')}. Revise el número.</span>`}`:`<span style="color:var(--danger);font-weight:700">${!certAnioOk(q)?`⚠ Después del guion debe ir el año de calibración: <b>-${aa()}</b> (fecha de calibración ${esc(ST.gen.fecha||'')}). Corríjalo para poder generar el certificado.`:q.acred==='si'?'Acreditado: escriba solo el número, p. ej. 42710':'Use el formato número-AA, p. ej. 42710-26'}</span>`;
+const certPrev=q=>!String(q.certificado).trim()?'':certRep(q)?`<span style="color:var(--danger);font-weight:700">⚠ El certificado ${esc(cert(q))} ya está en otro equipo</span>`:!q.acred?'<span class="muted">Elija primero si el sticker es acreditado o no acreditado.</span>':certOk(q)?`Quedará: <span class="${certCls(q)}">${esc(cert(q))}</span>${certDigOk(q)?'':`<br><span style="color:var(--danger);font-weight:700">⚠ Tiene ${digCert(q)} dígitos y los demás certificados ${q.acred==='si'?'acreditados':'no acreditados'} de esta toma tienen ${digEsperados(q).join(' o ')}. Revise el número.</span>`}`:`<span style="color:var(--danger);font-weight:700">${!certAnioOk(q)?`⚠ Después del guion debe ir el año de calibración: <b>-${aa(q)}</b> (fecha de calibración ${esc(fechaEq(q))}). Corríjalo para poder generar el certificado.`:q.acred==='si'?'Acreditado: escriba solo el número, p. ej. 42710':'Use el formato número-AA, p. ej. 42710-26'}</span>`;
 const avisoLec=q=>{const n=nFuera(q);if(!n)return'';const c=cuentaFuera(q);return`<div class="aviso">⚠ ${n} lectura(s) fuera de ±10 % ${T(q).check==='prog'?'del valor nominal':'de las demás lecturas del mismo parámetro'}:
  ${c.dig?`<br><span class="ley dig"></span><b>${c.dig} en rojo: posible error de digitación.</b> No coinciden con las demás lecturas del mismo punto, o la coma o el signo parecen equivocados. Revise y corrija.`:''}
  ${c.real?`<br><span class="ley real"></span><b style="color:#a35400">${c.real} en naranja: fuera de tolerancia real.</b> <span style="color:#a35400">Coinciden con las demás lecturas del punto, pero todas se alejan más del 10 % del valor nominal: el equipo está descalibrado.</span>`:''}
@@ -999,7 +1004,7 @@ function vEditor(){
  setTimeout(()=>marcarVacios(q),0);
  return topbar(`${esc(t.tipo)} ${i+1}`,esc(ST.cli.nombre),'cerrarEditor')+`<div class="content">
  <div class="card"><div class="card-title">Certificado e identificación</div>
- <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa()]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
+ <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
@@ -1017,7 +1022,7 @@ function vGenerar(){
  return topbar('Generar',`Paso 3 de 3 · ${esc(ST.cli.nombre)}`,'atrasEquipos')+`<div class="content">
  ${ST.histId?`<div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">📋 Abierta desde el Historial</div><p class="small" style="margin:0">Para volver a generar pulse <b>🔄 Regenerar</b> en cada equipo o <b>🔄 Regenerar todos</b>. Si corrige algo del equipo (‹ Equipos), queda listo para generar otra vez. El Excel en Drive se reemplaza por el nuevo (misma carpeta y mismo nombre).</p></div>`:''}
  <div class="card"><div class="card-title">Carpeta de destino en Drive</div>
- <div class="small">${[...new Set(ST.eqs.map(subCarpeta))].map(x=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(carpetaToma())}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
+ <div class="small">${[...new Set(ST.eqs.map(q=>carpetaToma(fechaEq(q))+'\u0001'+subCarpeta(q)))].sort().map(x=>x.split('\u0001')).map(([c,x])=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(c)}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
  <div class="muted small" style="margin-top:4px">Si las carpetas no existen, la app las crea.</div></div>
  <div class="card"><div class="card-title">Equipos</div>
  ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:''})}
