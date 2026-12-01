@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v71</title>
+<title>Metrología · Intelmedica v72</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -298,7 +298,7 @@ let AJ=Object.assign({mant:CONFIG.MANTENIMIENTOS,comp:CONFIG.COMPARTIDOS,tplIds:
 const UKEY=KEY+'_uso';let usoMarcado=0;
 function marcaUso(){const t=Date.now();if(t-usoMarcado<20e3)return;usoMarcado=t;try{localStorage.setItem(UKEY,String(t))}catch(e){}}
 const usoReciente=()=>{try{return Date.now()-(+localStorage.getItem(UKEY)||0)<10*60e3}catch(e){return false}};
-document.addEventListener('visibilitychange',()=>{if(document.hidden){usoMarcado=0;marcaUso()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){usoMarcado=0;marcaUso();try{sincronizar()}catch(e){}}});
 /* =================== Seguridad (v42): PIN, bloqueo por inactividad y cuentas autorizadas =================== */
 // El PIN se guarda como huella PBKDF2 (no el PIN). Protege la pantalla de la app en este dispositivo.
 const PKEY=KEY+'_pin',OKKEY=KEY+'_ok';
@@ -346,7 +346,7 @@ async function cuentaDe(tk){const r=await fetch('https://www.googleapis.com/driv
  if(!r.ok)throw new Error('No se pudo verificar la cuenta de Google. Intente de nuevo.');const e=String((await r.json()).user?.emailAddress||'').toLowerCase().trim();
  if(!e)throw new Error('No se pudo verificar la cuenta de Google. Intente de nuevo.');const principal=CONFIG.CUENTAS.includes(await sha(e));
  return{e,principal,ok:principal||(AJ.cuentas||[]).includes(e)}}
-const guardar=()=>saveLS(KEY,ST);
+const guardar=()=>{saveLS(KEY,ST);try{programarSync()}catch(e){}}; // v72: cada cambio se sincroniza a Drive unos segundos después
 // Historial: cada toma de datos se guarda al pulsar "Nueva toma de datos" (o al abrir otra del historial),
 // para poder abrirla después, corregirla y volver a generar los certificados.
 const HKEY=KEY+'_hist';
@@ -1004,7 +1004,69 @@ async function leerEtiqueta(file){
  let n=0;for(const k of['marca','modelo','serie']){const x=MAY(String(sel[k]||'').trim());if(x&&x!==q[k]){q[k]=x;n++}}
  guardar();render();toast(n?`Etiqueta: ${n} dato(s) puestos ✔`:'Sin cambios')}
 
-const VERSION='v71';
+/* ============ v72: sincronización automática de las tomas entre aparatos (celular ↔ PC) por Drive ============
+   Cada toma (la actual y las del Historial) se guarda como un archivo JSON en
+   Documentos compartidos › METROLOGIA › «_APP SINCRONIZACION (NO BORRAR)» › «toma <id>.json».
+   - Subir: unos segundos después de cada cambio, al salir de la app y al conectarse (solo si hay sesión de Google).
+   - Traer: al conectarse, al abrir el Historial y con «Sincronizar ahora». Las tomas nuevas del otro aparato aparecen en el Historial;
+     si una toma cambió en el otro aparato y aquí no, se actualiza. Si cambió en los dos, gana la más reciente y la otra queda como copia en el Historial.
+   - Borrar del Historial borra también su archivo de sincronización. */
+const SYNC_DIR='_APP SINCRONIZACION (NO BORRAR)',SKEY=KEY+'_sync';
+let SYNC=Object.assign({t:0,m:{}},loadLS(SKEY)||{}),SYNC_ON=false,SYNC_T=null,SYNC_ERR='';
+const guardarSync=()=>saveLS(SKEY,SYNC);
+const huella=st=>{const t=JSON.stringify({c:st.cli,g:st.gen,e:st.eqs});let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(36)+'.'+t.length};
+const aparato=()=>/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'celular':'PC';
+const conDatos=st=>!!(st&&((st.eqs||[]).length||String(st.cli?.nombre||'').trim()));
+function copiaSync(st){const c=JSON.parse(JSON.stringify(st));c.editando='';c.marcarVacios='';delete c.candidatos;delete c.volver;c.paso=(c.eqs||[]).length?'generar':'equipos';return c}
+function programarSync(ms=8000){clearTimeout(SYNC_T);SYNC_T=setTimeout(()=>sincronizar().catch(()=>{}),ms)}
+let SYNC_DIR_ID='';
+async function carpetaSync(){return SYNC_DIR_ID||(SYNC_DIR_ID=await subcarpeta(await subcarpeta(AJ.comp||CONFIG.COMPARTIDOS,CONFIG.CARPETA_METRO),SYNC_DIR))}
+async function sincronizar(traer){
+ if(SYNC_ON||!conectado()||!navigator.onLine)return false;SYNC_ON=true;let nuevas=0,act=0;
+ try{const dir=await carpetaSync();
+  // la toma actual necesita un id estable (el mismo que usa el Historial)
+  if(conDatos(ST)&&!ST.histId){ST.histId=uid();saveLS(KEY,ST)}
+  const locales=[];if(conDatos(ST))locales.push({id:ST.histId,st:ST,actual:true});
+  HIST.forEach(h=>{if(h.id!==ST.histId&&!(SYNC.m[h.id]||{}).skip)locales.push({id:h.id,st:h.st})});
+  // 1) TRAER lo que cambió en otro aparato
+  const rem=await driveList(`'${dq(dir)}' in parents and trashed=false and mimeType='application/json'`,'id,name,appProperties');
+  for(const f of rem){const id=f.appProperties?.toma,upd=+(f.appProperties?.upd||0);if(!id)continue;const m=SYNC.m[id]||{};
+   if(m.borrado)continue;
+   if(m.fid===f.id&&upd<=(m.upd||0))continue;           // nada nuevo
+   const loc=locales.find(x=>x.id===id),sucioL=loc&&huella(loc.st)!==m.h;
+   const r=await (await fetch(`${DRV}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+token}})).json();
+   if(!r||!r.st)continue;const st=r.st;st.histId=id;
+   if(loc&&sucioL){ // cambió en los dos aparatos: se queda la de ESTE aparato y la del otro se guarda como copia en el Historial (no se pierde nada)
+    const cp=copiaSync(st),cid=id+'c'+Date.now().toString(36);cp.histId=cid;cp.cli={...cp.cli,nombre:(cp.cli?.nombre||'')+` (COPIA ${String(r.dev||'otro aparato').toUpperCase()})`};
+    HIST=[{id:cid,ts:upd||Date.now(),st:cp},...HIST];SYNC.m[cid]={skip:true};SYNC.m[id]={...m,fid:f.id,upd};nuevas++;continue}
+   const h=huella(st);
+   if(loc&&loc.actual){if(ST.editando){continue} // no se cambia la toma mientras se edita un equipo; se intenta en la próxima
+    ['cli','gen','eqs'].forEach(k=>ST[k]=st[k]);ST.eqs.forEach(q=>{try{migrarMPa(q)}catch(e){}});saveLS(KEY,ST);act++}
+   else{const i=HIST.findIndex(x=>x.id===id);const e={id,ts:upd||Date.now(),st:copiaSync(st)};e.st.histId=id;if(i>=0){HIST[i]=e;act++}else{HIST.unshift(e);nuevas++}}
+   SYNC.m[id]={fid:f.id,upd,h}}
+  HIST.sort((a,b)=>b.ts-a.ts);guardarHist();
+  // 2) SUBIR lo que cambió aquí
+  for(const l of locales){const m=SYNC.m[l.id]||{},h=huella(l.st);if(m.h===h&&m.fid)continue;
+   const upd=Date.now(),cuerpo=JSON.stringify({v:1,id:l.id,upd,dev:aparato(),st:copiaSync(l.st)});
+   const meta={name:`toma ${l.id}.json`,mimeType:'application/json',parents:[dir],appProperties:{toma:l.id,upd:String(upd)},description:`${MAY(l.st.cli?.nombre)||'SIN CLIENTE'} · ${(l.st.eqs||[]).length} equipo(s) · ${aparato()}`};
+   let fid=m.fid;try{const x=await subir(new Blob([cuerpo],{type:'application/json'}),meta,'application/json',fid);fid=x.id}
+   catch(e){if(e instanceof AuthError)throw e;if(!fid)throw e;const x=await subir(new Blob([cuerpo],{type:'application/json'}),meta,'application/json');fid=x.id}
+   SYNC.m[l.id]={fid,upd,h}}
+  SYNC.t=Date.now();SYNC_ERR='';guardarSync();
+  if(nuevas||act){if(!ST.editando)render();toast(`☁️ ${nuevas?nuevas+' toma(s) nueva(s) del otro aparato':''}${nuevas&&act?' · ':''}${act?act+' actualizada(s)':''}`)}
+  else if(VISTA==='historial')render();
+  return true}
+ catch(e){SYNC_ERR=e instanceof AuthError?'':(e.message||String(e));console.warn('sync',e);if(e instanceof AuthError)token=null;return false}
+ finally{SYNC_ON=false}}
+async function borrarSync(id){const m=SYNC.m[id];SYNC.m[id]={borrado:true};guardarSync();if(m&&m.fid&&conectado())try{await api(`${DRV}/${encodeURIComponent(m.fid)}?supportsAllDrives=true`,{method:'PATCH',body:JSON.stringify({trashed:true})})}catch(e){}}
+const hace=t=>{if(!t)return'nunca';const s=(Date.now()-t)/1000;return s<60?'hace un momento':s<3600?`hace ${Math.round(s/60)} min`:s<86400?`hace ${Math.round(s/3600)} h`:new Date(t).toLocaleString('es-CO')};
+function tarjetaSync(){return`<div class="card" style="border-left:4px solid var(--navy,#0e2a47)"><div class="card-title">🔄 Sincronización entre aparatos</div>
+ <p class="small" style="margin-top:0">Las tomas se guardan solas en Drive cuando hay sesión de Google, para verlas en el celular y en el PC. ${conectado()?'':'<b>Ahora no hay sesión de Google:</b> conéctese para traer las tomas del otro aparato.'}</p>
+ <p class="small muted">Última sincronización: <b>${hace(SYNC.t)}</b>${SYNC_ON?' · sincronizando…':''}${SYNC_ERR?` · <span style="color:#b42318">${esc(SYNC_ERR)}</span>`:''}</p>
+ <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
+
+setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
+const VERSION='v72';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1171,6 +1233,7 @@ function drvLista(b){if(DRVF===null)return'<div class="empty">Cargando carpetas 
  return L.length?L.slice(0,80).map(f=>`<div class="eq" data-a="drvAbrir" data-id="${esc(f.id)}"><div class="main"><div class="t">${esc(f.name.slice(11))}</div><div class="s">Calibración ${fFecha(f.name.slice(0,10))}</div></div><span class="btn sm">Recuperar</span></div>`).join(''):'<div class="empty">No hay carpetas que coincidan.</div>'}
 function vHistorial(){
  return topbar('Historial','Tomas de datos anteriores','cerrarHist')+`<div class="content">
+ ${tarjetaSync()}
  <div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">☁️ ¿No está la toma que busca?</div><p class="small" style="margin-top:0">Si la tomó en otro dispositivo o navegador, o se borraron los datos, se puede armar de nuevo con los certificados ya generados en Drive.</p><button class="btn navy block" data-a="verDrive">☁️ Recuperar desde Drive</button></div>
  <div class="card"><div class="card-title">📋 Tomas de datos (${HIST.length})</div>
  <p class="muted small" style="margin-top:0">Abra una toma de datos para corregirla y volver a generar sus certificados.</p>
@@ -1202,9 +1265,10 @@ function irALogin(){if(VISTA!=='login')VISTA_PREV=VISTA;VISTA='login';est('');re
 const est=m=>{const e=$('#estado');if(e)e.textContent=m};
 const ACT={
  cerrarLogin:()=>{VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render()},
- conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();render()}),
+ conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();render();sincronizar(true).catch(()=>{})}),
  ajustes:()=>{VISTA='ajustes';render();scrollTo(0,0)},
- historial:()=>{VISTA='historial';render();scrollTo(0,0)},
+ historial:()=>{VISTA='historial';render();scrollTo(0,0);sincronizar(true).catch(()=>{})},
+ syncAhora:()=>run(async()=>{if(!conectado())await conectar();SYNC_ERR='';render();const ok=await sincronizar(true);render();if(ok)toast('☁️ Sincronizado ✔');else if(SYNC_ERR)toast(SYNC_ERR,'err')}),
  instalar:()=>{if(INSTP){const e=INSTP;e.prompt();e.userChoice.then(r=>{if(r&&r.outcome==='accepted'){INSTP=null;toast('Instalando Metrología ✔')}render()}).catch(()=>{});return}
   if(VISTA!=='instalar')VISTA_PREV=VISTA;VISTA='instalar';render();scrollTo(0,0)},
  verInstalar:()=>ACT.instalar(),
@@ -1230,7 +1294,7 @@ const ACT={
   ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.eqs.forEach(migrarMPa);ST.histId=id;ST.paso='generar';ST.editando='';ST.marcarVacios='';
   VISTA='';guardar();render();scrollTo(0,0);toast('Toma de datos abierta: puede corregir y volver a generar')},
  histBorrar:id=>{const h=HIST.find(x=>x.id===id);if(!h||!confirm(`¿Borrar del historial la toma de datos de ${MAY(h.st.cli?.nombre)||'SIN CLIENTE'}? Los Excel ya generados en Drive no se borran.`))return;
-  HIST=HIST.filter(x=>x.id!==id);guardarHist();if(ST.histId===id){delete ST.histId;guardar()}render()},
+  HIST=HIST.filter(x=>x.id!==id);guardarHist();borrarSync(id);if(ST.histId===id){delete ST.histId;guardar()}render()},
  cerrarAjustes:()=>{VISTA='';render()},
  guardarAjustes:()=>{AJ.mant=$('#ajMant').value.trim()||CONFIG.MANTENIMIENTOS;AJ.comp=$('#ajComp').value.trim()||CONFIG.COMPARTIDOS;document.querySelectorAll('[data-tplid]').forEach(i=>{AJ.tplIds[i.dataset.tplid]=i.value.trim()});saveLS(KEY+'_aj',AJ);ST.carpeta=null;guardar();VISTA='';render();toast('Ajustes guardados')},
  paso:id=>{ST.paso=id;guardar();render();scrollTo(0,0)},
