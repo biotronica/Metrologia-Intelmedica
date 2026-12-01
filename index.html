@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v72</title>
+<title>Metrología · Intelmedica v73</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1058,6 +1058,12 @@ async function sincronizar(traer){
   return true}
  catch(e){SYNC_ERR=e instanceof AuthError?'':(e.message||String(e));console.warn('sync',e);if(e instanceof AuthError)token=null;return false}
  finally{SYNC_ON=false}}
+// v73: «Listo ✓» y «+ Otro» sincronizan de inmediato (si no hay sesión de Google, avisa una vez y se sincroniza al conectarse)
+let SYNC_AVISO=false;
+function syncYa(){clearTimeout(SYNC_T);
+ if(!conectado()){if(!SYNC_AVISO){SYNC_AVISO=true;setTimeout(()=>toast('Sin sesión de Google: se sincroniza al conectarse'),900)}return}
+ if(SYNC_ON){programarSync(3000);return}
+ sincronizar().then(ok=>{if(ok)toast('☁️ Sincronizado ✔')}).catch(()=>{})}
 async function borrarSync(id){const m=SYNC.m[id];SYNC.m[id]={borrado:true};guardarSync();if(m&&m.fid&&conectado())try{await api(`${DRV}/${encodeURIComponent(m.fid)}?supportsAllDrives=true`,{method:'PATCH',body:JSON.stringify({trashed:true})})}catch(e){}}
 const hace=t=>{if(!t)return'nunca';const s=(Date.now()-t)/1000;return s<60?'hace un momento':s<3600?`hace ${Math.round(s/60)} min`:s<86400?`hace ${Math.round(s/3600)} h`:new Date(t).toLocaleString('es-CO')};
 function tarjetaSync(){return`<div class="card" style="border-left:4px solid var(--navy,#0e2a47)"><div class="card-title">🔄 Sincronización entre aparatos</div>
@@ -1066,7 +1072,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v72';
+const VERSION='v73';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1304,11 +1310,11 @@ const ACT={
   if(T(q).pregIbp){q.ibp='';const r=await dialogo('Presión invasiva (IBP)','<p>¿Este monitor tiene presión invasiva (IBP)?</p>',[{t:'No tiene',v:'NO TIENE',cls:'ghost'},{t:'Sí — canal 1',v:'CANAL 1',cls:'navy'},{t:'Sí — canales 1 y 2',v:'CANAL 1 Y 2',cls:'navy'}]);q.ibp=r||''}
   ST.eqs.push(q);ST.editando=q.id;guardar();render();scrollTo(0,0);setTimeout(()=>$('[data-q=certificado]')?.focus(),60)},
  acred:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.acred=id;const m=/^(\d+)/.exec(String(q.certificado||'').trim());if(m)q.certificado=id==='si'?m[1]:cert(q);guardar();const y=scrollY;render();scrollTo(0,y)},
- agregarOtro:()=>{ST.editando='';ACT.agregar()},
+ agregarOtro:()=>{ST.editando='';ACT.agregar();syncYa()},
  editar:id=>{ST.editando=id;guardar();render();scrollTo(0,0)},
  cerrarEditor:async()=>{const q=ST.eqs.find(x=>x.id===ST.editando);
   if(q&&!faltanFijos(q).length&&vacios(q).length&&!vaciosOk(q)){if(!(await preguntarVacios(q))){ST.marcarVacios=q.id;marcarVacios(q);const c=vacios(q)[0],el=c&&($(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`));if(el){el.scrollIntoView({block:'center'});el.focus()}return}}
-  ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0)},
+  ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa()},
  nrSec:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.nr=q.nr||{};if(q.nr[id])delete q.nr[id];else q.nr[id]=true;q.vaciosOk='';q.hecho='';guardar();const y=scrollY;render();scrollTo(0,y)},   // v59
  quitar:()=>{if(!confirm('¿Quitar este equipo de la toma de datos?'))return;ST.eqs=ST.eqs.filter(q=>q.id!==ST.editando);ST.editando='';guardar();render()},
  usarCarpeta:()=>run(async()=>{const u=$('#destUrl').value.trim();const id=(/folders\/([^/?#]+)/.exec(u)||[])[1]||(/[?&]id=([^&#]+)/.exec(u)||[])[1]||u;if(!id)return;const f=await driveMeta(id);if(f.mimeType!==FOLDER)throw new Error('El enlace no es de una carpeta');ST.carpeta={id:f.id,name:f.name,cliente:norm(ST.cli.nombre)};guardar();render();toast('Carpeta seleccionada')}),
