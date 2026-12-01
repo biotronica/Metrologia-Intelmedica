@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v73</title>
+<title>Metrología · Intelmedica v74</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -638,13 +638,13 @@ async function generarEq(q,est){
   // v53: al regenerar, si el nombre cambió, se reemplaza y RENOMBRA el archivo anterior del mismo equipo (si sigue en esta carpeta),
   // en vez de dejar dos archivos.
   let destino=ex[0]?.id;
-  if(!destino){const ant=(/\/d\/([^/?#]+)/.exec(q.hecho||'')||[])[1];
+  if(!destino){const ant=(/\/d\/([^/?#]+)/.exec(q.hecho||q.hechoAnt||'')||[])[1]; // v74: también el Excel anterior a una corrección
    if(ant)try{const m=await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&fields=id,parents,trashed`);if(!m.trashed){
     // v69: si el archivo quedó en la carpeta de otro día (antes todo iba en la fecha del Paso 1), se MUEVE a la carpeta de su día
     if(!(m.parents||[]).includes(cAnio)){try{await api(`${DRV}/${encodeURIComponent(ant)}?supportsAllDrives=true&addParents=${encodeURIComponent(cAnio)}&removeParents=${encodeURIComponent((m.parents||[]).join(','))}&fields=id`,{method:'PATCH',body:'{}'});destino=ant;await borrarSiVacias(m.parents||[])}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo mover el archivo anterior',e)}}
     else destino=ant}}catch(e){if(e instanceof AuthError)throw e}}
   const fx=await subir(blob,{name:nombre+'.xlsx',parents:[cAnio],appProperties:{tpl:q.tpl||ST.tpl}},MIME_XLSX,destino); // v70: el tipo queda guardado en el archivo (para recuperar)
-  q.hecho=`https://drive.google.com/file/d/${fx.id}/view`;q.err='';q.cel='';q.archivo=nombre+'.xlsx';q.fGen=ST.gen.fecha||hoy();guardar();
+  q.hecho=`https://drive.google.com/file/d/${fx.id}/view`;delete q.hechoAnt;q.err='';q.cel='';q.archivo=nombre+'.xlsx';q.fGen=ST.gen.fecha||hoy();guardar();
   idbPut(q.id,{name:nombre+'.xlsx',blob}).catch(()=>{});
  }finally{await borrarTemp(tmp.id)}
 }
@@ -923,10 +923,10 @@ async function preguntarVacios(q){
  if(T(q).minLec){const t=T(q),inc=SECC(t,q).filter(sc=>!nrSec(q,sc)).flatMap(sc=>sc.puntos.filter(p=>obligatorio(t,q,p)&&nLec(q,p)<p.lec.length).map(p=>`${sc.titulo} · ${p.label}: ${nLec(q,p)} de ${p.lec.length} medidas`));
   const r=await dialogo('¿No se van a tomar más datos?',`<p><b>${esc(t.tipo)} ${esc(cert(q)||'')}</b>${inc.length?' tiene pruebas incompletas:':''}</p>${inc.length?`<ul class="small" style="margin:6px 0 8px;padding-left:18px">${inc.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}${otros.length?`<p class="small">Vacíos también: ${esc(otros.join(', '))}.</p>`:''}<p class="muted small">Si no se toman más, el certificado se hace con las medidas que hay.</p>`,
    [{t:'No, cerrar con estos datos',v:true,cls:'navy'},{t:'✏️ Tomar más datos',v:false,cls:'ghost'}]);
-  if(r){q.vaciosOk=v.join(';');q.hecho='';guardar()}return r}
+  if(r){q.vaciosOk=v.join(';');(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}return r}
  const r=await dialogo('Campos vacíos en la toma de datos',`<p><b>${esc(T(q).tipo)} ${esc(cert(q)||'')}</b> tiene <b>${v.length}</b> campo(s) vacío(s)${lec?`: ${lec} lectura(s)`:''}${otros.length?`${lec?' y':':'} ${esc(otros.join(', '))}`:''}.</p><p class="muted small">Si elige llenarlos, se marcan en amarillo y el cursor va al primero.</p>`,
   [{t:'✏️ Llenarlos',v:false,cls:'navy'},{t:'No tenerlos en cuenta en el certificado',v:true,cls:'ghost'}]);
- if(r){q.vaciosOk=v.join(';');q.hecho='';guardar()}
+ if(r){q.vaciosOk=v.join(';');(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}
  return r;
 }
 function marcarVacios(q){document.querySelectorAll('input.vacio').forEach(e=>e.classList.remove('vacio'));if(!q||ST.marcarVacios!==q.id)return;vacios(q).forEach(c=>{const el=$(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`);if(el)el.classList.add('vacio')})}
@@ -1072,7 +1072,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v73';
+const VERSION='v74';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1112,7 +1112,7 @@ function vEquipos(){
  const t=T(),cuenta=k=>ST.eqs.filter(q=>(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
  <div class="card"><div class="card-title">Equipos tomados (${ST.eqs.length})</div>
- ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div></div>${chip(q)}</div>`})||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
+ ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div></div>${chip(q)}</div>`},f=>`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`)||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
  <div class="card"><div class="card-title">Agregar equipo</div>
  <div class="tipos">${Object.entries(TIPOS).map(([k,x])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
  <p class="muted small" style="margin:8px 0">Cambiar de tipo no borra los equipos ya tomados.</p>
@@ -1151,7 +1151,8 @@ function vEditor(){
  <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
  <label class="btn ghost block" for="ocrFile" style="margin:0 0 10px;text-align:center">📷 Leer etiqueta (marca, modelo, serie)</label><input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
-  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div></div>
+  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>
+  <label>Fecha de toma (fecha de calibración del certificado)<input type="date" data-q="fToma" value="${esc(fechaEq(q))}" max="${hoy()}"></label></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
  <div class="g2">${qi('tIni','Temp. inicial (°C)','inputmode="decimal"')}${qi('tFin','Temp. final (°C)','inputmode="decimal"')}${qi('hIni','HR inicial (%)','inputmode="decimal"')}${qi('hFin','HR final (%)','inputmode="decimal"')}</div></div>
  ${(A(q).extra||[]).length?`<div class="card"><div class="card-title">Datos del instrumento</div><div class="g2">${A(q).extra.filter(x=>!x.cond||x.cond(q)).map(x=>x.opts?`<label>${x.l}<select data-q="${x.k}"><option value="">—</option>${x.opts.map(o=>`<option ${q[x.k]===o?'selected':''}>${esc(o)}</option>`).join('')}</select></label>`:capNeg(x,q)?`<label>${x.l}<div class="negw"><span>−</span><input data-q="${x.k}" value="${esc(String(q[x.k]||'').replace(/^\s*[-−]\s*/,''))}" inputmode="decimal" placeholder="Ej. 30"></div></label>`:qi(x.k,x.l,x.texto?'':'inputmode="decimal"')).join('')}</div></div>`:''}
@@ -1170,7 +1171,7 @@ function vGenerar(){
  <div class="small">${[...new Set(ST.eqs.map(q=>carpetaToma(fechaEq(q))+'\u0001'+subCarpeta(q)))].sort().map(x=>x.split('\u0001')).map(([c,x])=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(c)}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
  <div class="muted small" style="margin-top:4px">Si las carpetas no existen, la app las crea.</div></div>
  <div class="card"><div class="card-title">Equipos</div>
- ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:''})}
+ ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`+(n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:'')})}
  ${(n=>n&&listos?`<button class="btn ghost block" data-a="regenTodos" style="margin-top:6px">🔄 Regenerar todos (${n})</button><p class="muted small" style="margin:6px 0 0">Vuelve a generar los Excel ya generados con los datos actuales; en Drive se reemplazan.</p>`:'')(ST.eqs.filter(q=>q.hecho&&generable(q)).length)}
  <div class="status" id="estado"></div></div>
  ${inc?`<p class="muted small">${inc} equipo(s) incompleto(s) no se generan.</p>`:''}
@@ -1254,8 +1255,8 @@ function vLogin(){
 let VERIF=0,VERIF_ON=false;
 async function verificarGenerados(){if(VERIF_ON||!token||!navigator.onLine)return;const L=ST.eqs.filter(q=>q.hecho);if(!L.length)return;VERIF_ON=true;let n=0;
  try{for(const q of L){const id=(/\/d\/([^/?#]+)/.exec(q.hecho)||[])[1];if(!id)continue;
-  try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,trashed`);if(m.trashed&&q.hecho){q.hecho='';q.err='';n++}}
-  catch(e){if(e instanceof AuthError)return;if(/Error 404/.test(e.message)&&q.hecho){q.hecho='';n++}}}}
+  try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,trashed`);if(m.trashed&&q.hecho){(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');q.err='';n++}}
+  catch(e){if(e instanceof AuthError)return;if(/Error 404/.test(e.message)&&q.hecho){(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');n++}}}}
  finally{VERIF_ON=false}
  if(n){guardar();if(!ST.editando&&!VISTA)render();toast(`${n} certificado(s) ya no estaban en Drive (papelera): quedan por generar`)}}
 function render(){
@@ -1315,7 +1316,7 @@ const ACT={
  cerrarEditor:async()=>{const q=ST.eqs.find(x=>x.id===ST.editando);
   if(q&&!faltanFijos(q).length&&vacios(q).length&&!vaciosOk(q)){if(!(await preguntarVacios(q))){ST.marcarVacios=q.id;marcarVacios(q);const c=vacios(q)[0],el=c&&($(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`));if(el){el.scrollIntoView({block:'center'});el.focus()}return}}
   ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa()},
- nrSec:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.nr=q.nr||{};if(q.nr[id])delete q.nr[id];else q.nr[id]=true;q.vaciosOk='';q.hecho='';guardar();const y=scrollY;render();scrollTo(0,y)},   // v59
+ nrSec:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.nr=q.nr||{};if(q.nr[id])delete q.nr[id];else q.nr[id]=true;q.vaciosOk='';(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar();const y=scrollY;render();scrollTo(0,y)},   // v59
  quitar:()=>{if(!confirm('¿Quitar este equipo de la toma de datos?'))return;ST.eqs=ST.eqs.filter(q=>q.id!==ST.editando);ST.editando='';guardar();render()},
  usarCarpeta:()=>run(async()=>{const u=$('#destUrl').value.trim();const id=(/folders\/([^/?#]+)/.exec(u)||[])[1]||(/[?&]id=([^&#]+)/.exec(u)||[])[1]||u;if(!id)return;const f=await driveMeta(id);if(f.mimeType!==FOLDER)throw new Error('El enlace no es de una carpeta');ST.carpeta={id:f.id,name:f.name,cliente:norm(ST.cli.nombre)};guardar();render();toast('Carpeta seleccionada')}),
  vacios1:async id=>{const q=ST.eqs.find(x=>x.id===id);if(await preguntarVacios(q))render();else irAVacios(q)},
@@ -1324,8 +1325,15 @@ const ACT={
  regenTodos:f=>run(async()=>{const dia=typeof f==='string'&&/^\d{4}-\d\d-\d\d$/.test(f)?f:'';const L=ST.eqs.filter(q=>q.hecho&&generable(q)&&(!dia||fechaEq(q)===dia));if(!L.length)return;
   // v67: con «dia» solo los del bloque «Tomados el …» (botón 🔄 Regenerar este día del paso 3)
   if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
-  let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;q.hecho='';guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
+  let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
  regenDia:f=>ACT.regenTodos(f),
+ // v74: cambiar la fecha de toma de todos los equipos de un bloque «Tomados el …» (p. ej. datos pasados al día siguiente)
+ fechaDia:async f=>{const G=ST.eqs.filter(q=>fechaEq(q)===f);if(!G.length)return;let nf=f;
+  const p=dialogo('📅 Cambiar fecha de toma',`<p>Equipos tomados el <b>${esc(f)}</b>: ${G.length}. Elija la fecha real en que se tomaron; esa fecha va al certificado, al nombre del archivo y a la carpeta.</p><input type="date" id="nfDia" value="${esc(f)}" max="${hoy()}">`,[{t:'✔ Cambiar fecha',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}]);
+  const i=$('#nfDia');if(i)i.addEventListener('input',()=>{nf=i.value});const ok=await p;
+  if(!ok||!/^\d{4}-\d\d-\d\d$/.test(nf)||nf===f)return;
+  G.forEach(q=>{q.fToma=nf;q.err=''});guardar();render();
+  const h=G.filter(q=>q.hecho).length;toast(h?`Fecha cambiada a ${nf}. En el paso 3 toque «🔄 Regenerar este día» del ${nf} para corregir los ${h} Excel`:`Fecha cambiada a ${nf} ✔`)},
  // v65: desde el Paso 1. La toma actual queda en el 📋 Historial (con «↩ Volver a …») y se empieza en blanco.
  clienteNuevo:()=>{const cli=ST.cli.nombre.trim()||'este cliente';if(!confirm(`¿Empezar con un cliente nuevo?\n\nLa toma de ${cli} queda guardada en el 📋 Historial; puede volver a ella cuando quiera.`))return;
   if(!archivar(true)&&(ST.eqs.length||ST.cli.nombre.trim())&&!confirm('No se pudo guardar esta toma en el Historial (memoria llena). ¿Empezar de todas formas?'))return;
@@ -1378,7 +1386,7 @@ document.addEventListener('input',ev=>{
  if(d.conf)return;
  const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;
  if(d.q&&el.tagName!=='SELECT')q[d.q]=el.value;else if(d.cell&&d.kpa){q.v=q.v||{};q.vk=q.vk||{};q.mpa=true;q.vk[d.cell]=el.value;const n=num(el.value);q.v[d.cell]=n===null?el.value:String(aMPa(n))}else if(d.cell){q.v=q.v||{};q.v[d.cell]=el.value}else return;
- q.hecho='';q.err='';
+ (q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');q.err='';
  if(d.q==='certificado'){const p=$('#certPrev');if(p)p.innerHTML=certPrev(q);el.classList.toggle('certbad',certMal(q))}
  if(d.cell)refrescarLec(q,d.p);
  // (v36) Sin paso automático: el usuario cambia de casilla tocándola o con Enter.
@@ -1387,9 +1395,9 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',ev=>{
  if(ev.target.id==='ocrFile'){const f=ev.target.files&&ev.target.files[0];if(f)leerEtiqueta(f);return} // v71
  const el=ev.target,d=el.dataset;
- if(d.q&&el.tagName==='SELECT'){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q[d.q]=el.value;q.hecho='';migrarMPa(q);guardar();render()}return}
+ if(d.q&&el.tagName==='SELECT'){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q[d.q]=el.value;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');migrarMPa(q);guardar();render()}return}
  if(d.q&&el.tagName==='INPUT'){const q=ST.eqs.find(x=>x.id===ST.editando),x=q&&(A(q).extra||[]).find(e=>e.k===d.q);if(x&&x.nom){guardar();const y=scrollY;render();scrollTo(0,y)}return}   // v56: potencia máxima → nominales
- if(d.conf){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q.confFuera=el.checked?firmaFuera(q):'';q.hecho='';guardar()}return}
+ if(d.conf){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q.confFuera=el.checked?firmaFuera(q):'';(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}return}
  if(d.g==='gen'&&el.tagName==='SELECT'){ST.gen[d.k]=el.value;guardar();return}
  if(d.g==='cli'&&d.k==='nombre'){const c=CLIENTES.find(x=>norm(x.nombre)===norm(el.value));if(c){if(!ST.cli.contacto)ST.cli.contacto=c.contacto;if(!ST.cli.telefono)ST.cli.telefono=c.telefono;guardar();render()}}
  if(el.id==='candSel'&&el.value){const c=ST.candidatos.find(x=>x.id===el.value);ST.carpeta={id:c.id,name:c.name,cliente:norm(ST.cli.nombre)};guardar();render()}
