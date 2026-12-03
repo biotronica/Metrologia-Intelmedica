@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v74</title>
+<title>Metrología · Intelmedica v75</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1072,7 +1072,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v74';
+const VERSION='v75';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1415,7 +1415,21 @@ function ordenLec(q){const t=T(q),L=[];
   else sc.puntos.forEach(p=>['pt','eq'].forEach(k=>L.push(...p.lec.filter(l=>l.k===k).sort((a,b)=>a.m-b.m).map(l=>l.cell))))});
  return L}
 function irSiguiente(el){const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return false;const L=ordenLec(q),i=L.indexOf(el.dataset.cell);
- const sig=i>=0&&L[i+1]&&$(`[data-cell="${L[i+1]}"]:not([data-prog])`);if(!sig)return false;sig.focus();sig.scrollIntoView({block:'center',behavior:'smooth'});return true}
+ const sig=i>=0&&L[i+1]&&$(`[data-cell="${L[i+1]}"]:not([data-prog])`);if(!sig)return false;sig.focus({preventScroll:true});verCasilla(sig);return true}
+// v75: al pasar de casilla, la tabla se corre para que la casilla activa quede a la vista ENCIMA del teclado y de la barra NR,
+// dejando libres las siguientes: si las lecturas van hacia abajo, la casilla queda en la parte alta (la tabla sube);
+// si van de abajo hacia arriba (columnas ↓ de los manómetros), queda en la parte baja (la tabla baja).
+function verCasilla(el,suave=true){if(!el||!document.body.contains(el))return;
+ const q=ST.eqs.find(x=>x.id===ST.editando);let arriba=false;
+ if(q&&el.dataset.cell){const L=ordenLec(q),i=L.indexOf(el.dataset.cell),s=i>=0&&L[i+1]&&$(`[data-cell="${L[i+1]}"]`);
+  if(s){const a=s.getBoundingClientRect(),b=el.getBoundingClientRect();arriba=a.top<b.top-4}}
+ const vv=window.visualViewport,vt=vv?vv.offsetTop:0,vh=vv?vv.height:innerHeight;
+ const hb=($('.topbar')?.getBoundingClientRect().bottom)||0,nr=(typeof NRB!=='undefined'&&NRB.style.display!=='none')?NRB.offsetHeight:0;
+ const top=Math.max(vt,hb)+8,bot=vt+vh-nr-8,r=el.getBoundingClientRect();if(bot-top<r.height*2)return;
+ const meta=top+(bot-top)*(arriba?0.68:0.28)-r.height/2,d=r.top-meta;
+ if(Math.abs(d)>6)window.scrollBy({top:d,behavior:suave?'smooth':'auto'})}
+let tVer;document.addEventListener('focusin',ev=>{const el=ev.target;if(el.tagName==='INPUT'&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),320)}});
+window.visualViewport&&visualViewport.addEventListener('resize',()=>{const el=document.activeElement;if(el&&el.dataset&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),120)}});
 // Al digitar una lectura, pasa sola a la siguiente casilla tras 0,5 s sin escribir (si el número está completo).
 let tAvance;
 function programarAvance(el){clearTimeout(tAvance);const v=String(el.value).trim();if(num(v)===null||/[.,\-]$/.test(v))return;
@@ -1423,7 +1437,9 @@ function programarAvance(el){clearTimeout(tAvance);const v=String(el.value).trim
 document.addEventListener('focusin',ev=>{if(!ev.target.dataset?.cell)clearTimeout(tAvance)});
 // Enter también pasa a la siguiente casilla (en las lecturas, en el mismo orden).
 // v60: barra «NR» encima del teclado mientras se digita una lectura (el teclado numérico no tiene letras)
-const NRB=document.createElement('div');NRB.id='nrBar';NRB.innerHTML='<span class="muted small" style="margin-right:auto;align-self:center">NR = No Registra</span><button class="btn sm navy" type="button" id="nrBtn">NR</button>';document.body.appendChild(NRB);
+const NRB=document.createElement('div');NRB.id='nrBar';NRB.innerHTML='<span class="muted small" style="margin-right:auto;align-self:center">NR = No Registra</span><button class="btn sm navy" type="button" id="nrBtn">NR</button><button class="btn sm" type="button" id="sigBtn" style="margin-left:8px">Siguiente ›</button>';document.body.appendChild(NRB);
+// v75: «Siguiente ›» pasa a la casilla que sigue (el teclado numérico del iPhone no tiene Enter)
+$('#sigBtn').addEventListener('click',()=>{const el=nrEl;if(el&&document.body.contains(el))irSiguiente(el)});
 let nrEl=null;const nrPos=()=>{const v=window.visualViewport;NRB.style.top=((v?v.offsetTop+v.height:innerHeight)-NRB.offsetHeight)+'px'};
 const nrPunto=el=>{const q=ST.eqs.find(x=>x.id===ST.editando);return q&&PUNTOS(T(q),q).find(p=>p.id===el.dataset.p)};
 document.addEventListener('focusin',ev=>{const el=ev.target;if(el.tagName==='INPUT'&&el.dataset.cell&&!el.dataset.prog&&nrOkP(nrPunto(el))){nrEl=el;$('#nrBtn').textContent=String(el.value).trim().toUpperCase()==='NR'?'Quitar NR':'NR';NRB.style.display='flex';nrPos()}else{nrEl=null;NRB.style.display='none'}});
