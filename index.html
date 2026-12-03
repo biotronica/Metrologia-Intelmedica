@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v76</title>
+<title>Metrología · Intelmedica v77</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1072,7 +1072,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v76';
+const VERSION='v77';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1440,17 +1440,22 @@ function irSiguiente(el){const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return
 // v75: al pasar de casilla, la tabla se corre para que la casilla activa quede a la vista ENCIMA del teclado y de la barra NR,
 // dejando libres las siguientes: si las lecturas van hacia abajo, la casilla queda en la parte alta (la tabla sube);
 // si van de abajo hacia arriba (columnas ↓ de los manómetros), queda en la parte baja (la tabla baja).
-function verCasilla(el,suave=true){if(!el||!document.body.contains(el))return;
+// v77: sin oscilación — solo corre la tabla UNA vez por casilla, sin animación, y solo si la casilla quedó fuera de la franja cómoda
+let verUlt=null,verT=0;
+function verCasilla(el,suave=false){if(!el||!document.body.contains(el))return;
+ if(el===verUlt&&Date.now()-verT<1500)return;verUlt=el;verT=Date.now();
  const q=ST.eqs.find(x=>x.id===ST.editando);let arriba=false;
  if(q&&el.dataset.cell){const L=ordenLec(q),i=L.indexOf(el.dataset.cell),s=i>=0&&L[i+1]&&$(`[data-cell="${L[i+1]}"]`);
   if(s){const a=s.getBoundingClientRect(),b=el.getBoundingClientRect();arriba=a.top<b.top-4}}
  const vv=window.visualViewport,vt=vv?vv.offsetTop:0,vh=vv?vv.height:innerHeight;
  const hb=($('.topbar')?.getBoundingClientRect().bottom)||0,nr=(typeof NRB!=='undefined'&&NRB.style.display!=='none')?NRB.offsetHeight:0;
  const top=Math.max(vt,hb)+8,bot=vt+vh-nr-8,r=el.getBoundingClientRect();if(bot-top<r.height*2)return;
- const meta=top+(bot-top)*(arriba?0.68:0.28)-r.height/2,d=r.top-meta;
- if(Math.abs(d)>6)window.scrollBy({top:d,behavior:suave?'smooth':'auto'})}
-let tVer;document.addEventListener('focusin',ev=>{const el=ev.target;if(el.tagName==='INPUT'&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),320)}});
-window.visualViewport&&visualViewport.addEventListener('resize',()=>{const el=document.activeElement;if(el&&el.dataset&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),120)}});
+ const h=bot-top,lo=top+h*(arriba?0.35:0.08),hi=top+h*(arriba?0.92:0.62);
+ if(r.top>=lo&&r.bottom<=hi)return; // ya está a la vista con espacio para la siguiente: no mover
+ const meta=top+h*(arriba?0.68:0.28)-r.height/2,d=r.top-meta;
+ if(Math.abs(d)>12)window.scrollBy({top:d,behavior:suave?'smooth':'auto'})}
+let tVer;document.addEventListener('focusin',ev=>{const el=ev.target;if(el.tagName==='INPUT'&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),450)}});
+
 // Al digitar una lectura, pasa sola a la siguiente casilla tras 0,5 s sin escribir (si el número está completo).
 let tAvance;
 function programarAvance(el){clearTimeout(tAvance);const v=String(el.value).trim();if(num(v)===null||/[.,\-]$/.test(v))return;
