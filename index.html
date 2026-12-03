@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v75</title>
+<title>Metrología · Intelmedica v76</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -466,13 +466,13 @@ const nFuera=q=>celdasFuera(q).length;
 // Firma de las lecturas en rojo: si se cambia alguna, la confirmación deja de valer.
 const firmaFuera=q=>celdasFuera(q).join(';');
 const confirmado=q=>!nFuera(q)||q.confFuera===firmaFuera(q);
-const generable=q=>completo(q)&&confirmado(q);
+const generable=q=>!q.noReal&&completo(q)&&confirmado(q);
 const prom=(q,cells)=>{const v=cells.map(c=>val(q,c)).filter(x=>x!==null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
 function statsTxt(q,p){const t=T(q);
  if(t.check==='grupo'){const pt=prom(q,p.lec.filter(l=>l.k==='pt').map(l=>l.cell)),eq=prom(q,p.lec.filter(l=>l.k==='eq').map(l=>l.cell));return`Prom. patrón <b>${fmtN(pt)}</b> · Prom. equipo <b>${fmtN(eq)}</b> · Error <b>${fmtN(pt!=null&&eq!=null?eq-pt:null)}</b>`}
  const pr=prom(q,p.lec.map(l=>l.cell)),n=chkV(q,p),pu=lecU(q,pr),e=pu!=null&&n!=null?(t.archivo==='flujo'?n-pu:pu-n):null;
  if(lecKPa(q))return{p:fmtP(pr)+' MPa',e:fmtP(e)+' '+q.unidades};return{p:fmtN(pr),e:fmtN(e)}}
-const chip=q=>!q.hecho&&!confirmado(q)?'<span class="chip err">Revisar</span>':q.hecho?'<span class="chip ok">Generado</span>':q.err?'<span class="chip err">Error</span>':completo(q)?'<span class="chip warn">Listo</span>':'<span class="chip gray">Incompleto</span>';
+const chip=q=>q.noReal?'<span class="chip gray">🚫 No realizado</span>':!q.hecho&&!confirmado(q)?'<span class="chip err">Revisar</span>':q.hecho?'<span class="chip ok">Generado</span>':q.err?'<span class="chip err">Error</span>':completo(q)?'<span class="chip warn">Listo</span>':'<span class="chip gray">Incompleto</span>';
 
 /* =================== Google =================== */
 let token=null,tokenExp=0,tokenClient=null,pend=null;
@@ -1072,7 +1072,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v75';
+const VERSION='v76';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1107,12 +1107,12 @@ const fLocal=ms=>{const d=new Date(ms);return`${d.getFullYear()}-${String(d.getM
 const fechaEq=q=>{if(q.fToma)return q.fToma;const m=/^q([0-9a-z]{8})/.exec(q.id||''),t=m?parseInt(m[1],36):NaN;return t>1.6e12&&t<4e12?fLocal(t):(ST.gen.fecha||hoy())};
 const porFecha=(L,fila,extra)=>{ // v67: extra(f,G) → html adicional en el encabezado del bloque
  const F=[...new Set(L.map(fechaEq))].sort();if(F.length<2)return L.map(fila).join('');
- return F.map(f=>{const G=L.filter(q=>fechaEq(q)===f),pend=G.filter(q=>!q.hecho).length;return`<div class="bloqF">📅 Tomados el ${esc(f)} · ${G.length} equipo${G.length>1?'s':''}${pend?` <span class="muted">(${pend} por generar)</span>`:''}${extra?extra(f,G):''}</div>`+G.map(fila).join('')}).join('')};
+ return F.map(f=>{const G=L.filter(q=>fechaEq(q)===f),pend=G.filter(q=>!q.hecho&&!q.noReal).length;return`<div class="bloqF">📅 Tomados el ${esc(f)} · ${G.length} equipo${G.length>1?'s':''}${pend?` <span class="muted">(${pend} por generar)</span>`:''}${extra?extra(f,G):''}</div>`+G.map(fila).join('')}).join('')};
 function vEquipos(){
  const t=T(),cuenta=k=>ST.eqs.filter(q=>(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
- <div class="card"><div class="card-title">Equipos tomados (${ST.eqs.length})</div>
- ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div></div>${chip(q)}</div>`},f=>`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`)||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
+ <div class="card"><div class="card-title">Equipos tomados (${ST.eqs.length})${(n=>n?` · ${n} no realizado${n>1?'s':''}`:'')(ST.eqs.filter(q=>q.noReal).length)}</div>
+ ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div>${q.noReal?`<div class="s" style="color:#8a4b00">🚫 ${esc(q.obsNR||'Sin observación')}</div>`:''}</div>${chip(q)}</div>`},f=>`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`)||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
  <div class="card"><div class="card-title">Agregar equipo</div>
  <div class="tipos">${Object.entries(TIPOS).map(([k,x])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
  <p class="muted small" style="margin:8px 0">Cambiar de tipo no borra los equipos ya tomados.</p>
@@ -1145,6 +1145,17 @@ function vEditor(){
  const q=ST.eqs.find(x=>x.id===ST.editando),t=T(q);if(!q){ST.editando='';return render()}
  const qi=(k,l,x='')=>`<label>${l}<input data-q="${k}" value="${esc(q[k])}" ${x}></label>`;
  const i=ST.eqs.indexOf(q);
+ // v76: equipo que no se pudo realizar: solo identificación + observación (sin lecturas, sin certificado, sin Excel)
+ if(q.noReal)return topbar(`${esc(t.tipo)} ${i+1}`,esc(ST.cli.nombre),'cerrarEditor')+`<div class="content">
+ <div class="card" style="border-left:4px solid #b26b00"><div class="card-title">🚫 Equipo no realizado</div>
+ <label>Observación (por qué no se pudo realizar) *<textarea data-q="obsNR" id="obsNR" rows="3" style="width:100%;font:inherit;padding:10px;border:1px solid var(--borde,#cfd8e3);border-radius:10px">${esc(q.obsNR||'')}</textarea></label>
+ <p class="muted small" style="margin:6px 0 0">No lleva N.º de certificado ni genera Excel; aparece en la lista de equipos con esta observación.</p>
+ <button class="btn ghost block" data-a="noRealOff" style="margin-top:10px">↩ Sí se va a realizar</button></div>
+ <div class="card"><div class="card-title">Identificación</div>
+ <div class="g2">${qi('equipo','Equipo')}${qi('marca','Marca')}${qi('modelo','Modelo')}${qi('serie','Serie')}${qi('activo','N.º interno / activo')}${qi('ubicacion','Ubicación')}</div>
+ <label>Fecha<input type="date" data-q="fToma" value="${esc(fechaEq(q))}" max="${hoy()}"></label></div>
+ <button class="btn dan block" data-a="quitar">Quitar este equipo</button></div>
+ <div class="bottom"><div class="in"><button class="btn ghost" data-a="agregarOtro">+ Otro</button><button class="btn navy" data-a="cerrarEditor">Listo ✓</button></div></div>`;
  setTimeout(()=>marcarVacios(q),0);
  return topbar(`${esc(t.tipo)} ${i+1}`,esc(ST.cli.nombre),'cerrarEditor')+`<div class="content">
  <div class="card"><div class="card-title">Certificado e identificación</div>
@@ -1159,25 +1170,27 @@ function vEditor(){
  ${SECC(t,q).map(sc=>seccionHtml(q,t,sc)).join('')}
  <div class="card" style="padding:12px 16px"><div id="avisoLec">${avisoLec(q)}</div>
  <p class="muted small" style="margin:${nFuera(q)?'10px':'0'} 0 0">Las casillas en rojo o naranja se alejan más del 10 % ${t.check==='prog'?'del valor nominal':'de las demás lecturas del mismo parámetro'}: revise si están bien digitadas. Los resultados definitivos los calcula la plantilla oficial.</p></div>
+ <button class="btn ghost block" data-a="noRealOn" style="margin-bottom:10px">🚫 No se pudo realizar</button>
  <button class="btn dan block" data-a="quitar">Quitar este equipo</button></div>
  <div class="bottom"><div class="in"><button class="btn ghost" data-a="agregarOtro">+ Otro</button><button class="btn navy" data-a="cerrarEditor">Listo ✓</button></div></div>`;
 }
 function vGenerar(){
+ const EQ3=ST.eqs.filter(q=>!q.noReal); // v76: los «No realizado» no van al paso 3
  const soloVac=q=>!completo(q)&&!faltanFijos(q).length&&confirmado(q);
- const listos=ST.eqs.filter(q=>(generable(q)||soloVac(q))&&!q.hecho).length,inc=ST.eqs.filter(q=>!completo(q)&&!soloVac(q)).length;
+ const listos=EQ3.filter(q=>(generable(q)||soloVac(q))&&!q.hecho).length,inc=EQ3.filter(q=>!completo(q)&&!soloVac(q)).length;
  return topbar('Generar',`Paso 3 de 3 · ${esc(ST.cli.nombre)}`,'atrasEquipos')+`<div class="content">
  ${ST.histId?`<div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">📋 Abierta desde el Historial</div><p class="small" style="margin:0">Para volver a generar pulse <b>🔄 Regenerar</b> en cada equipo o <b>🔄 Regenerar todos</b>. Si corrige algo del equipo (‹ Equipos), queda listo para generar otra vez. El Excel en Drive se reemplaza por el nuevo (misma carpeta y mismo nombre).</p></div>`:''}
  <div class="card"><div class="card-title">Carpeta de destino en Drive</div>
- <div class="small">${[...new Set(ST.eqs.map(q=>carpetaToma(fechaEq(q))+'\u0001'+subCarpeta(q)))].sort().map(x=>x.split('\u0001')).map(([c,x])=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(c)}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
+ <div class="small">${[...new Set(EQ3.map(q=>carpetaToma(fechaEq(q))+'\u0001'+subCarpeta(q)))].sort().map(x=>x.split('\u0001')).map(([c,x])=>`📁 Documentos compartidos › <b>${CONFIG.CARPETA_METRO}</b> › <b>${esc(c)}</b> › <b>${esc(x)}</b>`).join('<br>')||'📁 Documentos compartidos › <b>'+CONFIG.CARPETA_METRO+'</b> › <b>'+esc(carpetaToma())+'</b> › (tipo de equipo)'}</div>
  <div class="muted small" style="margin-top:4px">Si las carpetas no existen, la app las crea.</div></div>
  <div class="card"><div class="card-title">Equipos</div>
- ${porFecha(ST.eqs,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`+(n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:'')})}
- ${(n=>n&&listos?`<button class="btn ghost block" data-a="regenTodos" style="margin-top:6px">🔄 Regenerar todos (${n})</button><p class="muted small" style="margin:6px 0 0">Vuelve a generar los Excel ya generados con los datos actuales; en Drive se reemplazan.</p>`:'')(ST.eqs.filter(q=>q.hecho&&generable(q)).length)}
+ ${porFecha(EQ3,q=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${esc(q.equipo)}${q.marca?' · '+esc(q.marca):''} · S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''}</div><div class="s">${q.err?`<span style="color:var(--danger)">${esc(q.err)}</span>`:q.hecho?`<a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:!confirmado(q)?`<span style="color:var(--danger)">${nFuera(q)} lectura(s) fuera de ±10 % (${esc(txtFuera(q))}): corrija o confirme en el equipo</span>`:completo(q)?(nFuera(q)?'Listo · lecturas fuera de tolerancia confirmadas':'Listo para generar'):soloVac(q)?`<span style="color:#8a6d00">${vacios(q).length} campo(s) vacío(s): ¿llenarlos o no tenerlos en cuenta?</span>`:'Falta: '+esc(faltan(q).join(', '))}</div></div>${chip(q)}${soloVac(q)?`<button class="btn sm" data-a="vacios1" data-id="${q.id}">Campos vacíos</button>`:generable(q)?`<button class="btn sm ${q.hecho?'ghost':''}" data-a="gen1" data-id="${q.id}">${q.hecho?'🔄 Regenerar':'Generar'}</button>`:`<button class="btn sm ghost" data-a="editar" data-id="${q.id}">${completo(q)?'Revisar':'Completar'}</button>`}</div>`,(f,G)=>{const n=G.filter(q=>q.hecho&&generable(q)).length;return`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`+(n?`<button class="btn sm rgDia" data-a="regenDia" data-id="${esc(f)}">🔄 Regenerar este día (${n})</button>`:'')})}
+ ${(n=>n&&listos?`<button class="btn ghost block" data-a="regenTodos" style="margin-top:6px">🔄 Regenerar todos (${n})</button><p class="muted small" style="margin:6px 0 0">Vuelve a generar los Excel ya generados con los datos actuales; en Drive se reemplazan.</p>`:'')(EQ3.filter(q=>q.hecho&&generable(q)).length)}
  <div class="status" id="estado"></div></div>
  ${inc?`<p class="muted small">${inc} equipo(s) incompleto(s) no se generan.</p>`:''}
  ${celCard()}
  <div class="card"><div class="card-title">Terminar</div><p class="muted small" style="margin-top:0">Cuando todos estén generados, puede empezar una toma de datos nueva para otro cliente. Los Excel quedan en Drive${generados().some(q=>!q.cel)?' — <b>ojo:</b> hay Excel que aún no se han guardado en el celular':''}.</p><p class="muted small">Esta toma de datos queda guardada en el <b>📋 Historial</b>: desde ahí se puede abrir y volver a generar.</p><button class="btn ghost block" data-a="nueva">Nueva toma de datos</button></div></div>
- <div class="bottom"><div class="in"><button class="btn ghost" data-a="atrasEquipos">‹ Equipos</button>${(nr=>!listos&&nr?`<button class="btn" data-a="regenTodos">🔄 Regenerar todos (${nr})</button>`:`<button class="btn" data-a="genTodos" ${listos?'':'disabled'}>⚙️ Generar ${listos} Excel</button>`)(ST.eqs.filter(q=>q.hecho&&generable(q)).length)}</div></div>`;
+ <div class="bottom"><div class="in"><button class="btn ghost" data-a="atrasEquipos">‹ Equipos</button>${(nr=>!listos&&nr?`<button class="btn" data-a="regenTodos">🔄 Regenerar todos (${nr})</button>`:`<button class="btn" data-a="genTodos" ${listos?'':'disabled'}>⚙️ Generar ${listos} Excel</button>`)(EQ3.filter(q=>q.hecho&&generable(q)).length)}</div></div>`;
 }
 function vInstalar(){
  const paso=(n,t)=>`<li style="margin:6px 0">${t}</li>`;
@@ -1313,7 +1326,15 @@ const ACT={
  acred:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.acred=id;const m=/^(\d+)/.exec(String(q.certificado||'').trim());if(m)q.certificado=id==='si'?m[1]:cert(q);guardar();const y=scrollY;render();scrollTo(0,y)},
  agregarOtro:()=>{ST.editando='';ACT.agregar();syncYa()},
  editar:id=>{ST.editando=id;guardar();render();scrollTo(0,0)},
+ noRealOn:async()=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;let o=q.obsNR||'';
+  const p=dialogo('🚫 No se pudo realizar','<p>Escriba la observación (por ejemplo: equipo dañado, sin accesorios, en uso con paciente).</p><textarea id="obsDlg" rows="3" style="width:100%;font:inherit;padding:10px;border:1px solid #cfd8e3;border-radius:10px"></textarea>',[{t:'✔ Guardar',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}]);
+  const ta=$('#obsDlg');if(ta){ta.value=o;ta.addEventListener('input',()=>{o=ta.value});setTimeout(()=>ta.focus(),50)}
+  if(!(await p))return;if(!o.trim()){toast('Escriba la observación','err');return}
+  q.noReal=true;q.obsNR=o.trim();guardar();render();scrollTo(0,0)},
+ noRealOff:()=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.noReal=false;guardar();render();scrollTo(0,0)},
  cerrarEditor:async()=>{const q=ST.eqs.find(x=>x.id===ST.editando);
+  if(q&&q.noReal&&!String(q.obsNR||'').trim()){toast('Escriba la observación de por qué no se pudo realizar','err');$('#obsNR')?.focus();return}
+  if(q&&q.noReal){ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa();return}
   if(q&&!faltanFijos(q).length&&vacios(q).length&&!vaciosOk(q)){if(!(await preguntarVacios(q))){ST.marcarVacios=q.id;marcarVacios(q);const c=vacios(q)[0],el=c&&($(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`));if(el){el.scrollIntoView({block:'center'});el.focus()}return}}
   ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa()},
  nrSec:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.nr=q.nr||{};if(q.nr[id])delete q.nr[id];else q.nr[id]=true;q.vaciosOk='';(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar();const y=scrollY;render();scrollTo(0,y)},   // v59
@@ -1321,7 +1342,7 @@ const ACT={
  usarCarpeta:()=>run(async()=>{const u=$('#destUrl').value.trim();const id=(/folders\/([^/?#]+)/.exec(u)||[])[1]||(/[?&]id=([^&#]+)/.exec(u)||[])[1]||u;if(!id)return;const f=await driveMeta(id);if(f.mimeType!==FOLDER)throw new Error('El enlace no es de una carpeta');ST.carpeta={id:f.id,name:f.name,cliente:norm(ST.cli.nombre)};guardar();render();toast('Carpeta seleccionada')}),
  vacios1:async id=>{const q=ST.eqs.find(x=>x.id===id);if(await preguntarVacios(q))render();else irAVacios(q)},
  gen1:id=>run(async()=>{const q=ST.eqs.find(x=>x.id===id);if(!generable(q))return toast('Corrija o confirme las lecturas en rojo antes de generar','err');try{await generar(q,est);toast('Excel generado ✔')}catch(e){if(!(e instanceof AuthError)){q.err=e.message;guardar()}throw e}finally{render()}}),
- genTodos:()=>run(async()=>{for(const q of ST.eqs.filter(q=>!q.hecho&&!faltanFijos(q).length&&!vaciosOk(q))){if(!(await preguntarVacios(q)))return irAVacios(q)}render();const L=ST.eqs.filter(q=>generable(q)&&!q.hecho);let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;guardar()}render()}toast(`${n} de ${L.length} Excel generado(s) ✔`)}),
+ genTodos:()=>run(async()=>{for(const q of ST.eqs.filter(q=>!q.noReal&&!q.hecho&&!faltanFijos(q).length&&!vaciosOk(q))){if(!(await preguntarVacios(q)))return irAVacios(q)}render();const L=ST.eqs.filter(q=>generable(q)&&!q.hecho);let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;guardar()}render()}toast(`${n} de ${L.length} Excel generado(s) ✔`)}),
  regenTodos:f=>run(async()=>{const dia=typeof f==='string'&&/^\d{4}-\d\d-\d\d$/.test(f)?f:'';const L=ST.eqs.filter(q=>q.hecho&&generable(q)&&(!dia||fechaEq(q)===dia));if(!L.length)return;
   // v67: con «dia» solo los del bloque «Tomados el …» (botón 🔄 Regenerar este día del paso 3)
   if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
