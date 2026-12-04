@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v78</title>
+<title>Metrología · Intelmedica v79</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -935,6 +935,9 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
+// v79: al entrar a los equipos del cliente (o al cerrar uno con Listo) la lista va al último equipo hecho, no al primero
+function irAlUltimo(id){setTimeout(()=>{if(ST.editando||VISTA||ST.paso!=='equipos')return;const q=(id&&ST.eqs.find(x=>x.id===id))||ST.eqs.at(-1);
+ const el=q&&$(`.eq[data-a="editar"][data-id="${q.id}"]`);if(el)el.scrollIntoView({block:'center'});else scrollTo(0,0)},30)}
 // Versión visible junto al nombre: al subir una actualización se ve si ya cargó (debe coincidir con sw.js).
 /* ============ v71: 📷 Leer etiqueta (marca, modelo y serie) con la cámara — OCR en el celular (Tesseract.js) ============
    La primera vez descarga el lector (~4 MB) desde cdn.jsdelivr.net; después queda en el caché del celular.
@@ -1072,7 +1075,8 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
-const VERSION='v78';
+setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
+const VERSION='v79';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1306,7 +1310,7 @@ const ACT={
   const e=t=>{const x=$('#estado');if(x)x.textContent=t};let r;OCUP++;try{r=await recuperarDeDrive(f,e)}finally{OCUP--;marcaAct()}
   ST=r.st;ST.histId=uid();archivar();VISTA='';guardar();render();scrollTo(0,0);
   toast(`Toma recuperada: ${ST.eqs.length} equipo(s) de ${ST.cli.nombre}`+(r.fallos?` · ${r.fallos} archivo(s) no se pudieron leer`:''))}),
- volverToma:()=>{const h=HIST.find(x=>x.id===ST.volver?.id);if(!h)return;ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.histId=h.id;if(ST.eqs.some(q=>!q.hecho))ST.paso='equipos';delete ST.volver;VISTA='';guardar();render();scrollTo(0,0);toast('Toma de datos recuperada ✔')},
+ volverToma:()=>{const h=HIST.find(x=>x.id===ST.volver?.id);if(!h)return;ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.histId=h.id;if(ST.eqs.some(q=>!q.hecho))ST.paso='equipos';delete ST.volver;VISTA='';guardar();render();if(ST.paso==='equipos')irAlUltimo();else scrollTo(0,0);toast('Toma de datos recuperada ✔')},
  cerrarInst:()=>{VISTA=VISTA_PREV==='instalar'?'':VISTA_PREV;render();scrollTo(0,0)},
  cerrarHist:()=>{VISTA='';render();scrollTo(0,0)},
  histAbrir:id=>{const h=HIST.find(x=>x.id===id);if(!h)return;
@@ -1317,7 +1321,7 @@ const ACT={
   HIST=HIST.filter(x=>x.id!==id);guardarHist();borrarSync(id);if(ST.histId===id){delete ST.histId;guardar()}render()},
  cerrarAjustes:()=>{VISTA='';render()},
  guardarAjustes:()=>{AJ.mant=$('#ajMant').value.trim()||CONFIG.MANTENIMIENTOS;AJ.comp=$('#ajComp').value.trim()||CONFIG.COMPARTIDOS;document.querySelectorAll('[data-tplid]').forEach(i=>{AJ.tplIds[i.dataset.tplid]=i.value.trim()});saveLS(KEY+'_aj',AJ);ST.carpeta=null;guardar();VISTA='';render();toast('Ajustes guardados')},
- paso:id=>{ST.paso=id;guardar();render();scrollTo(0,0)},
+ paso:id=>{ST.paso=id;guardar();render();if(id==='equipos')irAlUltimo();else scrollTo(0,0)},
  tipo:id=>{if(ST.tpl===id)return;ST.tpl=id;guardar();const y=scrollY;render();scrollTo(0,y)},  // el tipo elegido aplica a los equipos NUEVOS; los ya tomados conservan el suyo
  atrasCliente:()=>ACT.paso('cliente'),atrasEquipos:()=>ACT.paso('equipos'),
  agregar:async()=>{const q=eqNuevo(ST.eqs[ST.eqs.length-1]);
@@ -1336,7 +1340,7 @@ const ACT={
   if(q&&q.noReal&&!String(q.obsNR||'').trim()){toast('Escriba la observación de por qué no se pudo realizar','err');$('#obsNR')?.focus();return}
   if(q&&q.noReal){ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa();return}
   if(q&&!faltanFijos(q).length&&vacios(q).length&&!vaciosOk(q)){if(!(await preguntarVacios(q))){ST.marcarVacios=q.id;marcarVacios(q);const c=vacios(q)[0],el=c&&($(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`));if(el){el.scrollIntoView({block:'center'});el.focus()}return}}
-  ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa()},
+  const qid=q&&q.id;ST.editando='';ST.marcarVacios='';guardar();render();irAlUltimo(qid);syncYa()},
  nrSec:id=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.nr=q.nr||{};if(q.nr[id])delete q.nr[id];else q.nr[id]=true;q.vaciosOk='';(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar();const y=scrollY;render();scrollTo(0,y)},   // v59
  quitar:()=>{if(!confirm('¿Quitar este equipo de la toma de datos?'))return;ST.eqs=ST.eqs.filter(q=>q.id!==ST.editando);ST.editando='';guardar();render()},
  usarCarpeta:()=>run(async()=>{const u=$('#destUrl').value.trim();const id=(/folders\/([^/?#]+)/.exec(u)||[])[1]||(/[?&]id=([^&#]+)/.exec(u)||[])[1]||u;if(!id)return;const f=await driveMeta(id);if(f.mimeType!==FOLDER)throw new Error('El enlace no es de una carpeta');ST.carpeta={id:f.id,name:f.name,cliente:norm(ST.cli.nombre)};guardar();render();toast('Carpeta seleccionada')}),
