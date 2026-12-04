@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v79</title>
+<title>Metrología · Intelmedica v80</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1076,7 +1076,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
 setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
-const VERSION='v79';
+const VERSION='v80';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1454,7 +1454,8 @@ function verCasilla(el,suave=false){if(!el||!document.body.contains(el))return;
  // v78: la casilla elegida se sube cerca de la barra superior (scrollIntoView, que en el iPhone ya respeta el teclado),
  // dejando debajo a la vista las siguientes; en columnas ↓ se deja espacio arriba para las que siguen hacia arriba.
  const hb=Math.max(0,($('.topbar')?.getBoundingClientRect().bottom)||0),r=el.getBoundingClientRect(),fila=Math.max(36,r.height*1.35);
- el.style.scrollMarginTop=Math.round(hb+(arriba?fila*3.2:fila*0.6))+'px';
+ // v80: en el iPhone la barra superior se oculta con el teclado; se deja como mínimo 80 px y 1,3 filas arriba (se ven los títulos y la fila anterior)
+ el.style.scrollMarginTop=Math.round(Math.max(hb,80)+(arriba?fila*3.2:fila*1.3))+'px';
  el.scrollIntoView({block:'start',inline:'nearest',behavior:suave?'smooth':'auto'})}
 let tVer;document.addEventListener('focusin',ev=>{const el=ev.target;if(el.tagName==='INPUT'&&el.dataset.cell){clearTimeout(tVer);tVer=setTimeout(()=>verCasilla(el),450)}});
 
