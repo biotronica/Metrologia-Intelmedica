@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v80</title>
+<title>Metrología · Intelmedica v81</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -372,7 +372,7 @@ function eqNuevo(prev){const t=T(),v={},mismo=prev&&(prev.tpl||ST.tpl)===ST.tpl;
  const q={id:uid(),fToma:fLocal(Date.now()),tpl:ST.tpl,certificado:'',acred:prev?.acred||'',equipo:t.equipo,marca:t.marca||'',modelo:t.modelo||'',serie:'',activo:'',ubicacion:prev?.ubicacion||'',tIni:'',tFin:'',hIni:'',hFin:'',   /* v63: cada equipo con sus condiciones (no se copian del anterior) */v,hecho:'',err:''};
  (A().extra||[]).forEach(x=>q[x.k]=(mismo&&prev?.[x.k])||x.def||'');if(!mismo)q.ubicacion=prev?.ubicacion||'';q.mpa=T(q)===TIPOS.mvac&&(q.unidades==='kPa'||q.unidades==='MPa');return q}
 // Borradores de la versión anterior (solo flujómetro): se pasan al formato nuevo.
-(function(){(ST.eqs||[]).forEach(q=>{if(!q.tpl&&ST.tpl)q.tpl=ST.tpl})})();
+(function(){(ST.eqs||[]).forEach(q=>{if(!q.tpl&&ST.tpl)q.tpl=ST.tpl;if(q.noReal&&q.certificado){q.certAnt=q.certificado;q.certificado=''}})})(); // v81: libera el N.º de los no realizados
 (function migrar(){let c=false;(ST.eqs||[]).forEach(q=>{if(q.v||!q.nom)return;q.v={};['B','C','D'].forEach((col,j)=>{q.v[col+'149']=String(q.nom[j]??'');(q.lec[j]||[]).forEach((x,i)=>q.v[col+(150+i)]=x)});delete q.nom;delete q.lec;c=true});if(c&&!ST.tpl)ST.tpl='flujo'})();
 // N.º de certificado: sticker NO acreditado → número-AA (año de calibración), p. ej. 42710-26;
 // sticker ACREDITADO → solo el número, p. ej. 42710.
@@ -389,7 +389,7 @@ function digEsperados(q){const c={};ST.eqs.forEach(x=>{if(x!==q&&x.acred&&x.acre
 const certDigOk=q=>{const n=digCert(q),e=digEsperados(q);return!n||!q.acred||!e.length||e.includes(n)};
 const certMal=q=>!certDigOk(q)||!certAnioOk(q);
 const certCls=q=>certMal(q)?'cert certbad':'cert';
-const certRep=q=>!!cert(q)&&ST.eqs.some(x=>x!==q&&cert(x)===cert(q));
+const certRep=q=>!!cert(q)&&ST.eqs.some(x=>x!==q&&!x.noReal&&cert(x)===cert(q)); // v81: el N.º de un «No realizado» queda libre
 const val=(q,c)=>num(q.v?.[c]);
 // v56: valor nominal de un punto. Fijo: el de la plantilla (o calculado desde los datos del instrumento, p. ej. la
 // energía máxima del desfibrilador); editable: lo digitado. chkV: contra qué se revisa el ±10 % (ECG: distancia esperada en mm).
@@ -1044,7 +1044,7 @@ async function sincronizar(traer){
     HIST=[{id:cid,ts:upd||Date.now(),st:cp},...HIST];SYNC.m[cid]={skip:true};SYNC.m[id]={...m,fid:f.id,upd};nuevas++;continue}
    const h=huella(st);
    if(loc&&loc.actual){if(ST.editando){continue} // no se cambia la toma mientras se edita un equipo; se intenta en la próxima
-    ['cli','gen','eqs'].forEach(k=>ST[k]=st[k]);ST.eqs.forEach(q=>{try{migrarMPa(q)}catch(e){}});saveLS(KEY,ST);act++}
+    ['cli','gen','eqs'].forEach(k=>ST[k]=st[k]);ST.eqs.forEach(q=>{try{migrarMPa(q)}catch(e){}if(q.noReal&&q.certificado){q.certAnt=q.certificado;q.certificado=''}});saveLS(KEY,ST);act++}
    else{const i=HIST.findIndex(x=>x.id===id);const e={id,ts:upd||Date.now(),st:copiaSync(st)};e.st.histId=id;if(i>=0){HIST[i]=e;act++}else{HIST.unshift(e);nuevas++}}
    SYNC.m[id]={fid:f.id,upd,h}}
   HIST.sort((a,b)=>b.ts-a.ts);guardarHist();
@@ -1076,7 +1076,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
 setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
-const VERSION='v80';
+const VERSION='v81';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1334,8 +1334,10 @@ const ACT={
   const p=dialogo('🚫 No se pudo realizar','<p>Escriba la observación (por ejemplo: equipo dañado, sin accesorios, en uso con paciente).</p><textarea id="obsDlg" rows="3" style="width:100%;font:inherit;padding:10px;border:1px solid #cfd8e3;border-radius:10px"></textarea>',[{t:'✔ Guardar',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}]);
   const ta=$('#obsDlg');if(ta){ta.value=o;ta.addEventListener('input',()=>{o=ta.value});setTimeout(()=>ta.focus(),50)}
   if(!(await p))return;if(!o.trim()){toast('Escriba la observación','err');return}
-  q.noReal=true;q.obsNR=o.trim();guardar();render();scrollTo(0,0)},
- noRealOff:()=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.noReal=false;guardar();render();scrollTo(0,0)},
+  q.noReal=true;q.obsNR=o.trim();const lib=String(q.certificado||'').trim();if(lib){q.certAnt=q.certificado;q.certificado=''}
+  guardar();render();scrollTo(0,0);if(lib)toast(`El N.º ${lib} quedó libre para otro equipo`)},
+ noRealOff:()=>{const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;q.noReal=false;
+  if(!q.certificado&&q.certAnt&&!ST.eqs.some(x=>x!==q&&!x.noReal&&String(x.certificado).trim()===String(q.certAnt).trim()))q.certificado=q.certAnt;delete q.certAnt;guardar();render();scrollTo(0,0)},
  cerrarEditor:async()=>{const q=ST.eqs.find(x=>x.id===ST.editando);
   if(q&&q.noReal&&!String(q.obsNR||'').trim()){toast('Escriba la observación de por qué no se pudo realizar','err');$('#obsNR')?.focus();return}
   if(q&&q.noReal){ST.editando='';ST.marcarVacios='';guardar();render();scrollTo(0,0);syncYa();return}
