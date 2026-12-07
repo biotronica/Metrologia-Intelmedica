@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v81</title>
+<title>Metrología · Intelmedica v82</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -60,6 +60,9 @@ input:focus,select:focus{outline:2px solid var(--teal);border-color:var(--teal)}
 .lec input{margin:0;text-align:center;padding:10px 4px}.lec b{font-size:13px;color:var(--muted)}.lec .h{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600}
 .lec5{gap:4px}.lec5 input{font-size:14px;padding:10px 1px;letter-spacing:-.3px}
 .lec input.bad{background:#fde4e6;border-color:var(--danger);color:var(--danger);font-weight:800;outline-color:var(--danger)}
+.trabajando{background:#f59e0b!important;color:#1f1300!important;border-color:#d97706!important;box-shadow:0 0 0 3px rgba(245,158,11,.35)!important;animation:trab 1s ease-in-out infinite}
+.trabajando::before{content:'⏳ '}
+@keyframes trab{50%{opacity:.7}}
 .bloqF .rgDia{display:block;margin-top:6px;background:#fff;color:var(--navy,#0e2a47);border:0;font-weight:700}
 .bloqF{margin:14px 0 6px;padding:6px 10px;border-radius:8px;background:var(--navy,#0e2a47);color:#fff;font-weight:800;font-size:13px;letter-spacing:.3px}.bloqF:first-of-type{margin-top:0}.bloqF .muted{color:#c9d4e0;font-weight:600}
 .lec input.nr{background:#fff;color:#5b6b7b;font-weight:800;letter-spacing:.5px;font-style:italic}
@@ -554,7 +557,7 @@ async function limpiarTemporales(){if(Date.now()-ultLimpieza<10*60e3)return;ultL
   for(const f of L)if(/\(temporal\)$/.test(f.name))await borrarTemp(f.id)}catch(e){if(e instanceof AuthError)throw e;console.warn('limpieza',e)}}
 async function generar(q,est){
  let wl=null;try{wl=await navigator.wakeLock?.request('screen')}catch(e){}   // que el celular no se bloquee mientras genera
- OCUP++;try{return await generarEq(q,est)}finally{OCUP--;marcaAct();try{wl&&wl.release()}catch(e){}}}
+ GEN_Q=q.id;marcarEnCurso();OCUP++;try{return await generarEq(q,est)}finally{OCUP--;GEN_Q=null;marcarEnCurso();marcaAct();try{wl&&wl.release()}catch(e){}}}
 // v48: si el nombre del archivo pasa de NOM_MAX letras se abrevia: primero palabras comunes del equipo y del cliente
 // (MÁQUINA→MAQ., HOSPITAL→HPTAL., DEPARTAMENTAL→DEPTAL., …  — v52: abreviaturas pedidas por Ramiro; NUNCA en el certificado, sin «DE/DEL/LA/Y»), y si aún es largo se quitan palabras
 // del final del cliente (deja al menos 2) y luego del equipo. Certificado, marca y fecha no se tocan.
@@ -1076,7 +1079,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
 setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
-const VERSION='v81';
+const VERSION='v82';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1280,7 +1283,13 @@ function render(){
  if(!VISTA&&!ST.editando&&(ST.paso==='equipos'||ST.paso==='generar')&&Date.now()-VERIF>60e3){VERIF=Date.now();setTimeout(()=>verificarGenerados().catch(()=>{}),300)}
  const V=VISTA==='login'?vLogin:VISTA==='ajustes'?vAjustes:VISTA==='historial'?vHistorial:VISTA==='instalar'?vInstalar:VISTA==='drive'?vDrive:ST.editando?vEditor:{cliente:vCliente,equipos:vEquipos,generar:vGenerar}[ST.paso]||vCliente;
  $('#app').innerHTML=V();
+ marcarEnCurso();
 }
+// v82: el botón de Generar / Regenerar cambia de color mientras trabaja (y el del equipo que se está generando en un lote)
+const ACC_GEN=['gen1','genTodos','regenTodos','regenDia'];let ENCURSO=null,GEN_Q=null;
+function marcarEnCurso(){document.querySelectorAll('.trabajando').forEach(b=>b.classList.remove('trabajando'));
+ const m=(a,id)=>document.querySelectorAll(`[data-a="${a}"]`).forEach(b=>{if(id==null||b.dataset.id===id)b.classList.add('trabajando')});
+ if(ENCURSO)m(ENCURSO.a,ENCURSO.id);if(GEN_Q)m('gen1',GEN_Q)}
 
 /* =================== acciones =================== */
 // Si la sesión de Google se cerró, en vez de un mensaje se lleva a la pantalla para conectarse de nuevo.
@@ -1367,7 +1376,10 @@ const ACT={
   const g={...ST.gen},id=archivar.ultimo;ST=estadoNuevo();ST.gen.metrologo=g.metrologo;ST.gen.lugar=g.lugar;if(id&&HIST.some(h=>h.id===id))ST.volver={id,cli};VISTA='';guardar();render();scrollTo(0,0);toast('Toma guardada en el Historial ✔')},
  nueva:()=>{if(ST.eqs.some(q=>!q.hecho)&&!confirm('Hay equipos sin generar. ¿Empezar de nuevo de todas formas?'))return;if(ST.eqs.some(q=>q.hecho&&!q.cel)&&!confirm('Hay Excel que no se han guardado en el celular (carpeta METROLOGIA). ¿Empezar de nuevo de todas formas?'))return;if(ST.eqs.length&&!archivar()&&!confirm('No se pudo guardar esta toma de datos en el Historial (memoria llena). ¿Empezar de nuevo de todas formas?'))return;ST.eqs.forEach(q=>idbDel(q.id).catch(()=>{}));const g={...ST.gen};ST=estadoNuevo();ST.gen.metrologo=g.metrologo;ST.gen.lugar=g.lugar;guardar();render();scrollTo(0,0)}
 };
-document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;if(b.tagName==='A'&&b.href)return;ev.preventDefault();ACT[b.dataset.a]?.(b.dataset.id,b)});
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;if(b.tagName==='A'&&b.href)return;ev.preventDefault();
+ const a=b.dataset.a;if(ACC_GEN.includes(a)){if(ENCURSO||GEN_Q){toast('Espere: se está generando…');return}
+  ENCURSO={a,id:b.dataset.id??null};marcarEnCurso();Promise.resolve(ACT[a]?.(b.dataset.id,b)).finally(()=>{ENCURSO=null;GEN_Q=null;marcarEnCurso()});return}
+ ACT[a]?.(b.dataset.id,b)});
 function refrescarLec(q,pid){
  const t=T(q),pm=new Map(PUNTOS(t).map(p=>[p.id,p]));
  document.querySelectorAll('[data-cell]:not([data-prog])').forEach(x=>{const p=pm.get(x.dataset.p);const l=p&&p.lec.find(l=>l.cell===x.dataset.cell);if(l){x.classList.remove('bad','dig','real');x.classList.toggle('nr',esNR(q,l.cell));x.classList.toggle('inc',incC(q,p,l));const c=claseFuera(q,p,l);if(c)x.classList.add(...c.split(' '))}});
