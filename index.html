@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v82</title>
+<title>Metrología · Intelmedica v83</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -67,7 +67,9 @@ input:focus,select:focus{outline:2px solid var(--teal);border-color:var(--teal)}
 .bloqF{margin:14px 0 6px;padding:6px 10px;border-radius:8px;background:var(--navy,#0e2a47);color:#fff;font-weight:800;font-size:13px;letter-spacing:.3px}.bloqF:first-of-type{margin-top:0}.bloqF .muted{color:#c9d4e0;font-weight:600}
 .lec input.nr{background:#fff;color:#5b6b7b;font-weight:800;letter-spacing:.5px;font-style:italic}
 #nrBar{position:fixed;left:0;right:0;z-index:60;display:none;justify-content:flex-end;gap:8px;padding:6px 10px;background:#eef1f5;border-top:1px solid #d5dce4}#nrBar button{min-width:120px}
-.lec input.bad.real{background:#ffeccc;border-color:#d97a00;color:#a35400;outline-color:#d97a00}
+.lec input.alerta{animation:alerta .28s ease-in-out 4 alternate}
+@keyframes alerta{from{box-shadow:0 0 0 0 rgba(220,38,38,.0)}to{box-shadow:0 0 0 6px rgba(220,38,38,.55);background:#fca5a5}}
+.bad.real{background:#ffeccc;border-color:#d97a00;color:#a35400;outline-color:#d97a00}
 .ley{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:2px solid}.ley.dig{background:#fde4e6;border-color:var(--danger)}.ley.real{background:#ffeccc;border-color:#d97a00}
 .aviso{background:#fde4e6;color:var(--danger);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;margin-top:10px}
 .lec .st{text-align:center;font-weight:800;color:var(--navy);background:#eaf1f7;border-radius:8px;padding:8px 2px;font-size:14px}
@@ -1079,7 +1081,24 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
 
 setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
 setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
-const VERSION='v82';
+// v83: aviso cuando una lectura queda en ROJO (posible error de digitación): pitido (PC y celular; en el iPhone no suena en silencio),
+// vibración en Android (el iPhone no deja vibrar a las apps web), la casilla parpadea y sale un aviso. Solo rojo, no naranja.
+let AUD=null;
+function audio(){try{AUD=AUD||new (window.AudioContext||window.webkitAudioContext)();if(AUD.state==='suspended')AUD.resume();return AUD}catch(e){return null}}
+['touchstart','keydown','pointerdown'].forEach(t=>document.addEventListener(t,()=>{audio()},{passive:true,capture:true})); // el sonido se habilita con el primer toque
+function pitido(){const c=audio();if(!c)return;const t=c.currentTime;[[0,880],[0.18,660]].forEach(([d,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;
+ g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.25,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.14);o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+0.16)})}
+const esRojo=el=>el.classList.contains('dig')||(el.classList.contains('bad')&&!el.classList.contains('real'));
+function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))return;
+ if(!esRojo(el)){delete el.dataset.avisado;return}
+ if(el.dataset.avisado===el.value)return;el.dataset.avisado=el.value;
+ pitido();try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}
+ el.classList.remove('alerta');void el.offsetWidth;el.classList.add('alerta');setTimeout(()=>el.classList.remove('alerta'),1300);
+ toast('⚠️ Revise la lectura '+el.value+': posible error de digitación','err')}
+let tRojo;
+document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
+document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
+const VERSION='v83';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
