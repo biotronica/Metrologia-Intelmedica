@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v84</title>
+<title>Metrología · Intelmedica v85</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -277,6 +277,8 @@ const TIPOS={
  tensio:{archivo:'tensio',tipo:'Tensiómetro digital',equipo:'TENSIOMETRO DIGITAL',check:'prog',secciones:[[120,80,60,146],[180,140,130,158],[80,40,40,170]].map(([a,b,c,f],i)=>
   secC(`NIBP y frecuencia cardiaca · punto ${i+1}`,M4,[pto(`ts${i}`,'Sist. (mmHg)',a,vCol('B',f,4)),pto(`td${i}`,'Diast. (mmHg)',b,vCol('C',f,4)),pto(`tf${i}`,'FC (lpm)',c,vCol('D',f,4))]))}
 };
+// v85: los tipos de equipo se muestran en orden alfabético (español, sin importar tildes)
+const TIPOS_AZ=()=>Object.entries(TIPOS).sort((a,b)=>a[1].tipo.localeCompare(b[1].tipo,'es',{sensitivity:'base'}));
 const LUGARES=['En Sitio','Laboratorio de Metrología de INTELMEDICA CORP'];
 const METROLOGOS=['JHON STIVEN DELGADO','JEISSON G. PORTILLA'];
 const MIME_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',FOLDER='application/vnd.google-apps.folder',GSHEET='application/vnd.google-apps.spreadsheet';
@@ -1104,7 +1106,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v84';
+const VERSION='v85';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1122,7 +1124,7 @@ function vCliente(){
  return topbar('Metrología Intelmedica','Paso 1 de 3 · Cliente y calibración')+`<div class="content">
  ${conectado()?'':`<div class="card hero"><img src="icon-192.png" alt=""><h2 style="margin:12px 0 6px">Toma de datos de calibración</h2><p class="muted small">Conéctese con la cuenta de Google de INTELMEDICA para usar la plantilla oficial y guardar en Drive. Puede llenar los datos sin conexión y generar después.</p><button class="btn navy" data-a="conectar">Conectar con Google</button></div>`}
  ${ST.volver&&HIST.some(h=>h.id===ST.volver.id)&&!ST.cli.nombre.trim()&&!ST.eqs.length?`<div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">Toma de datos anterior</div><p class="small" style="margin-top:0">La toma de <b>${esc(ST.volver.cli||'el cliente anterior')}</b> quedó guardada en el 📋 Historial.</p><button class="btn navy block" data-a="volverToma">↩ Volver a ${esc(ST.volver.cli||'la toma anterior')}</button></div>`:''}
- <div class="card"><div class="card-title">¿Qué equipo va a calibrar?</div><div class="tipos">${Object.entries(TIPOS).map(([k,t])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(t.tipo)}</b><span>${esc(ARCHIVOS[t.archivo].nombre.replace(/ PLANTILLA.*$/,''))}</span></button>`).join('')}</div>
+ <div class="card"><div class="card-title">¿Qué equipo va a calibrar?</div><div class="tipos">${TIPOS_AZ().map(([k,t])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(t.tipo)}</b><span>${esc(ARCHIVOS[t.archivo].nombre.replace(/ PLANTILLA.*$/,''))}</span></button>`).join('')}</div>
  ${ST.tpl?`<p class="muted small" style="margin:8px 0 0">Plantilla: ${esc(A().nombre.replace(/\.xlsx$/,''))}</p>`:''}</div>
  <div class="card"><div class="card-title">Datos del cliente</div>
  ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist>
@@ -1146,7 +1148,7 @@ function vEquipos(){
  <div class="card"><div class="card-title">Equipos tomados (${ST.eqs.length})${(n=>n?` · ${n} no realizado${n>1?'s':''}`:'')(ST.eqs.filter(q=>q.noReal).length)}</div>
  ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div>${q.noReal?`<div class="s" style="color:#8a4b00">🚫 ${esc(q.obsNR||'Sin observación')}</div>`:''}</div>${chip(q)}</div>`},f=>`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`)||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
  <div class="card"><div class="card-title">Agregar equipo</div>
- <div class="tipos">${Object.entries(TIPOS).map(([k,x])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
+ <div class="tipos">${TIPOS_AZ().map(([k,x])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
  <p class="muted small" style="margin:8px 0">Cambiar de tipo no borra los equipos ya tomados.</p>
  <button class="btn block" data-a="agregar">+ Agregar ${esc(t.tipo.toLowerCase())}</button></div></div>
  <div class="bottom"><div class="in"><button class="btn ghost" data-a="atrasCliente">‹ Cliente</button><button class="btn navy" data-a="paso" data-id="generar" ${ST.eqs.length?'':'disabled'}>Generar →</button></div></div>`;
