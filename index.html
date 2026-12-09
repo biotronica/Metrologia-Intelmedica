@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v85</title>
+<title>Metrología · Intelmedica v86</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -374,6 +374,25 @@ function archivar(conCliente){
  return guardarHist();
 }
 let CLIENTES=loadLS(KEY+'_cli')||[];
+// v86: si el nombre del cliente se parece a uno de la Base de Clientes pero no está escrito igual, avisar y ofrecer el nombre completo de la base
+const ABREV_CLI={HPTAL:'HOSPITAL',HOSP:'HOSPITAL',DEPTAL:'DEPARTAMENTAL',DPTAL:'DEPARTAMENTAL',CLIN:'CLINICA',CTRO:'CENTRO',UNIV:'UNIVERSITARIO',FUND:'FUNDACION',STA:'SANTA',STO:'SANTO',SN:'SAN'};
+const PAL_VACIAS=new Set(['DE','DEL','LA','EL','LOS','LAS','Y','E','SAS','SA','S','A','LTDA','IPS','ESE','EPS','THE','DR','DRA']);
+const tokCli=s=>norm(s).toUpperCase().replace(/[^A-Z0-9 ]+/g,' ').split(' ').filter(Boolean).map(w=>ABREV_CLI[w]||w).filter(w=>!PAL_VACIAS.has(w));
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
+ for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+const tokIgual=(a,b)=>a===b||(a.length>=4&&b.length>=4&&(a.startsWith(b)||b.startsWith(a)))||(Math.min(a.length,b.length)>=5&&lev(a,b)<=1);
+function parecidosCli(nombre){const n=String(nombre||'').trim();if(n.length<3||!CLIENTES.length)return[];
+ if(CLIENTES.some(c=>norm(c.nombre)===norm(n)))return[];          // escrito igual que en la base
+ const A=tokCli(n);if(!A.length)return[];
+ return CLIENTES.map(c=>{const B=tokCli(c.nombre);if(!B.length)return null;const ok=A.filter(a=>B.some(b=>tokIgual(a,b))).length,ok2=B.filter(b=>A.some(a=>tokIgual(a,b))).length;
+  const sc=(ok+ok2)/(A.length+B.length);return sc>=0.6?{c,sc}:null}).filter(Boolean).sort((x,y)=>y.sc-x.sc).slice(0,3).map(x=>x.c)}
+function htmlAvisoCli(nombre){const P=parecidosCli(nombre);if(!P.length)return'';
+ return`<div class="box" style="background:#fff7e0;border:1px solid #f0c36d;border-radius:10px;padding:10px;margin:6px 0 10px"><b>⚠️ ¿Es este cliente?</b> En la Base de Clientes está escrito así:
+ ${P.map((c,i)=>`<button class="btn sm navy block" style="margin-top:6px;text-align:left" data-a="usarCli" data-id="${i}">Usar «${esc(c.nombre)}»</button>`).join('')}
+ <div class="small muted" style="margin-top:6px">Si es un cliente nuevo, deje el nombre como está.</div></div>`}
+let AVISO_CLI='';
+function revisarCli(el,sonar){const d=$('#avisoCli');if(!d)return;d.innerHTML=htmlAvisoCli(el.value);const P=parecidosCli(el.value);
+ if(sonar&&P.length&&AVISO_CLI!==norm(el.value)){AVISO_CLI=norm(el.value);try{pitido();navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}}
 const MAY=v=>String(v??'').toLocaleUpperCase('es-CO');
 // Cada equipo guarda su propio tipo (q.tpl): en una misma toma de datos puede haber varios tipos.
 const T=q=>TIPOS[(q&&q.tpl)||ST.tpl]||TIPOS.flujo;
@@ -1106,7 +1125,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v85';
+const VERSION='v86';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1127,7 +1146,7 @@ function vCliente(){
  <div class="card"><div class="card-title">¿Qué equipo va a calibrar?</div><div class="tipos">${TIPOS_AZ().map(([k,t])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(t.tipo)}</b><span>${esc(ARCHIVOS[t.archivo].nombre.replace(/ PLANTILLA.*$/,''))}</span></button>`).join('')}</div>
  ${ST.tpl?`<p class="muted small" style="margin:8px 0 0">Plantilla: ${esc(A().nombre.replace(/\.xlsx$/,''))}</p>`:''}</div>
  <div class="card"><div class="card-title">Datos del cliente</div>
- ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist>
+ ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist><div id="avisoCli">${htmlAvisoCli(K.nombre)}</div>
  ${fi('cli','contacto','Contacto',K.contacto)}${fi('cli','direccion','Dirección',K.direccion)}${fi('cli','telefono','Teléfono',K.telefono,'inputmode="tel"')}</div>
  <div class="card"><div class="card-title">Datos de la calibración</div>
  <div class="g2">${fi('gen','recepcion','Fecha de recepción',G.recepcion,'type="date"')}${fi('gen','fecha','Fecha de calibración',G.fecha,'type="date"')}</div>
@@ -1390,6 +1409,7 @@ const ACT={
   if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
   let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
  regenDia:f=>ACT.regenTodos(f),
+ usarCli:i=>{const el=$('[data-g="cli"][data-k="nombre"]'),c=parecidosCli(el?el.value:ST.cli.nombre)[+i];if(!c)return;ST.cli.nombre=c.nombre;if(!ST.cli.contacto)ST.cli.contacto=c.contacto;if(!ST.cli.telefono)ST.cli.telefono=c.telefono;guardar();render();toast('Cliente: '+c.nombre)},
  // v74: cambiar la fecha de toma de todos los equipos de un bloque «Tomados el …» (p. ej. datos pasados al día siguiente)
  fechaDia:async f=>{const G=ST.eqs.filter(q=>fechaEq(q)===f);if(!G.length)return;let nf=f;
   const p=dialogo('📅 Cambiar fecha de toma',`<p>Equipos tomados el <b>${esc(f)}</b>: ${G.length}. Elija la fecha real en que se tomaron; esa fecha va al certificado, al nombre del archivo y a la carpeta.</p><input type="date" id="nfDia" value="${esc(f)}" max="${hoy()}">`,[{t:'✔ Cambiar fecha',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}]);
@@ -1448,7 +1468,7 @@ document.addEventListener('input',ev=>{
  if(el.id==='histQ'){HQ=el.value;const l=$('#histLista');if(l)l.innerHTML=histLista();return}
  if(el.id==='drvQ'){const l=$('#drvLista');if(l)l.innerHTML=drvLista(el.value);return}
  if(el.tagName==='INPUT'&&(d.g||d.q||d.cell)&&el.type!=='date'&&el.value!==MAY(el.value)){const a=el.selectionStart,b=el.selectionEnd;el.value=MAY(el.value);try{el.setSelectionRange(a,b)}catch(e){}}
- if(d.g==='cli'||d.g==='gen'){ST[d.g][d.k]=el.value;if(d.g==='cli'&&d.k==='nombre'){const b=$('#btnSig');if(b)b.disabled=!(el.value.trim()&&ST.tpl)}guardar();return}
+ if(d.g==='cli'||d.g==='gen'){ST[d.g][d.k]=el.value;if(d.g==='cli'&&d.k==='nombre'){const b=$('#btnSig');if(b)b.disabled=!(el.value.trim()&&ST.tpl);clearTimeout(window.tCli);window.tCli=setTimeout(()=>revisarCli(el,true),1200)}guardar();return}
  if(d.conf)return;
  const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;
  if(d.q&&el.tagName!=='SELECT')q[d.q]=el.value;else if(d.cell&&d.kpa){q.v=q.v||{};q.vk=q.vk||{};q.mpa=true;q.vk[d.cell]=el.value;const n=num(el.value);q.v[d.cell]=n===null?el.value:String(aMPa(n))}else if(d.cell){q.v=q.v||{};q.v[d.cell]=el.value}else return;
