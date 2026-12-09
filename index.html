@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v86</title>
+<title>Metrología · Intelmedica v87</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -678,6 +678,7 @@ async function generarEq(q,est){
   const fx=await subir(blob,{name:nombre+'.xlsx',parents:[cAnio],appProperties:{tpl:q.tpl||ST.tpl}},MIME_XLSX,destino); // v70: el tipo queda guardado en el archivo (para recuperar)
   q.hecho=`https://drive.google.com/file/d/${fx.id}/view`;delete q.hechoAnt;q.err='';q.cel='';q.archivo=nombre+'.xlsx';q.fGen=ST.gen.fecha||hoy();guardar();
   idbPut(q.id,{name:nombre+'.xlsx',blob}).catch(()=>{});
+  try{await copiaCampo(q,fx.id,nombre+'.xlsx',blob,est)}catch(e){if(e instanceof AuthError)throw e;console.warn('copia DATOS EN CAMPO',e);q.errCampo=e.message;guardar();toast('⚠️ El Excel quedó en METROLOGIA, pero no se pudo copiar a 1. DATOS EN CAMPO: '+e.message,'err')}
  }finally{await borrarTemp(tmp.id)}
 }
 
@@ -837,6 +838,40 @@ async function carpetaTomaId(cMet,f){const corto=carpetaToma(f),largo=carpetaTom
   const f=fs.find(x=>norm(x.name)===norm(largo));
   if(f){try{await api(`${DRV}/${encodeURIComponent(f.id)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({name:corto})})}catch(e){if(e instanceof AuthError)throw e;console.warn('No se pudo renombrar la carpeta',e)}return f.id}}
  return subcarpeta(cMet,corto)}
+/* ============ v87: copia en «1. DATOS EN CAMPO» ============ */
+// Cada Excel generado se copia también en  1. DATOS EN CAMPO › CLIENTE › «AAAA-MM-DD RD» (fecha del día en que se genera) › EQUIPO.
+// La carpeta del cliente: si el nombre es igual se usa; si hay parecidas se PREGUNTA cuál es (o crear una nueva); si no hay, se crea.
+// La respuesta queda guardada por cliente (no se vuelve a preguntar). Si la copia falla, el certificado en METROLOGIA queda igual.
+const CAMPO_RAIZ='1. DATOS EN CAMPO',CAMPO_INI='RD';
+AJ.campoCli=AJ.campoCli||{};
+async function campoRaiz(){if(AJ.campoRaiz)return AJ.campoRaiz;
+ const L=await driveList(`name='${dq(CAMPO_RAIZ)}' and mimeType='${FOLDER}' and trashed=false`,'id,name,capabilities(canAddChildren)');
+ const f=L.find(x=>x.capabilities?.canAddChildren)||L[0];if(!f)throw new Error('No se encontró la carpeta «'+CAMPO_RAIZ+'» en Drive');
+ AJ.campoRaiz=f.id;saveLS(KEY+'_aj',AJ);return f.id}
+function parecidasCarpeta(cliente,fs){const A=tokCli(cliente);if(!A.length)return[];
+ return fs.map(f=>{const B=tokCli(f.name);if(!B.length)return null;const okB=B.filter(b=>A.some(a=>tokIgual(a,b))).length,okA=A.filter(a=>B.some(b=>tokIgual(a,b))).length;
+  const sc=(okA+okB)/(A.length+B.length);return okB===B.length||sc>=0.6?{f,sc:sc+(okB===B.length?1:0)}:null}).filter(Boolean).sort((x,y)=>y.sc-x.sc).slice(0,4).map(x=>x.f)}
+let CAMPO_PEND={};
+function campoCliente(raiz){const k=norm(ST.cli.nombre);return CAMPO_PEND[k]=CAMPO_PEND[k]||(async()=>{try{
+ const g=AJ.campoCli[k];if(g){try{const m=await api(`${DRV}/${encodeURIComponent(g.id)}?supportsAllDrives=true&fields=id,trashed`);if(!m.trashed)return g.id}catch(e){if(e instanceof AuthError)throw e}}
+ const fs=await driveList(`'${dq(raiz)}' in parents and mimeType='${FOLDER}' and trashed=false`),nuevo=limpiaCarpeta(clienteCorto(ST.cli.nombre));
+ let f=fs.find(x=>norm(x.name)===norm(ST.cli.nombre)||norm(x.name)===norm(nuevo));
+ if(!f){const P=parecidasCarpeta(ST.cli.nombre,fs);
+  if(P.length){const r=await dialogo('Carpeta en «1. DATOS EN CAMPO»',`<p>¿Alguna de estas carpetas es del cliente <b>${esc(MAY(ST.cli.nombre))}</b>?</p><p class="muted small">Ahí se guarda la copia de los Excel en la carpeta «${esc(hoy()+' '+CAMPO_INI)}».</p>`,
+    [...P.map(x=>({t:'📁 '+esc(x.name),v:x.id,cls:'navy'})),{t:'No, crear carpeta nueva «'+esc(nuevo)+'»',v:'',cls:'ghost'}]);
+   if(r)f=P.find(x=>x.id===r)}}
+ const id=f?f.id:(await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nuevo,mimeType:FOLDER,parents:[raiz]})})).id;
+ AJ.campoCli[k]={id,name:f?f.name:nuevo};saveLS(KEY+'_aj',AJ);return id}finally{delete CAMPO_PEND[k]}})()}
+async function copiaCampo(q,fid,nombre,blob,est){
+ est('Copiando a 1. DATOS EN CAMPO…');
+ const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpeta(cli,`${hoy()} ${CAMPO_INI}`),eq=await subcarpeta(dia,subCarpeta(q));
+ if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed`);
+  if(!m.trashed&&(m.parents||[]).includes(eq)){await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
+  if(!m.trashed){await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({trashed:true}),headers:{'Content-Type':'application/json'}});
+   const ps=m.parents||[];let abu=[];for(const p of ps){try{abu=abu.concat((await driveMeta(p)).parents||[])}catch(e){}}
+   await borrarSiVacias([...ps,...abu.filter(x=>x!==cli&&x!==dia)])}}catch(e){if(e instanceof AuthError)throw e}}
+ const c=await api(`${DRV}/${encodeURIComponent(fid)}/copy?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,parents:[eq]})});
+ q.campo=c.id;delete q.errCampo;guardar()}
 async function archivoDe(q){
  let a=null;try{a=await idbGet(q.id)}catch(e){}
  if(a&&a.blob)return{name:a.name,blob:a.blob};
@@ -1125,7 +1160,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v86';
+const VERSION='v87';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
