@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v87</title>
+<title>Metrología · Intelmedica v88</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -113,7 +113,7 @@ const CONFIG={
 const ARCHIVOS={
  flujo:{nombre:'F-23-P-SC02 PLANTILLA FLUJOMETRO V4.xlsx',busca:'PLANTILLA FLUJOMETRO',hoja:'FLUJOMETRO',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B107',recepcion:'B128',fecha:'F128',certificado:'J128',tIni:'B132',tFin:'E132',hIni:'B134',hFin:'E134',equipo:'B138',serie:'F138',marca:'B140',activo:'F140',modelo:'B142',ubicacion:'F142'}},
- mano:{nombre:'F-51-P-SC02 PLANTILLA MANOMETRO BAJA ALTA MANOVACUOMETRO V6.xlsx',busca:'PLANTILLA MANOMETRO',hoja:'DATOS PRIMARIOS MANOMETROS',lab:'Laboratorio de Metrología de INTELMEDICA CORP',
+ mano:{emision:'G11',nombre:'F-51-P-SC02 PLANTILLA MANOMETRO BAJA ALTA MANOVACUOMETRO V6.xlsx',busca:'PLANTILLA MANOMETRO',hoja:'DATOS PRIMARIOS MANOMETROS',lab:'Laboratorio de Metrología de INTELMEDICA CORP',
   celdas:{recepcion:'A7',fecha:'A10',nombre:'A15',contacto:'C15',direccion:'E15',telefono:'G15',certificado:'I15',tIni:'B20',tFin:'E20',hIni:'B21',hFin:'E21',equipo:'B24',serie:'F24',marca:'B25',activo:'F25',modelo:'B26',ubicacion:'F26',metrologo:'A31',lugar:'A34'},
   extra:[{k:'capacidad',l:'Capacidad máxima *',cell:'B27',num:true},{k:'unidades',l:'Unidades *',cell:'F27',opts:['psi','bar','kPa','MPa','mmHg','inHg','cmH2O','kgf/cm²']},{k:'resolucion',l:'Resolución *',cell:'B28',num:true}]},
  mon:{fCert:'B9',nombre:'F-34-P-SC02 PLANTILLA MONITOR MULTIPARAMETRO V3.xlsx',busca:'PLANTILLA MONITOR MULTIPARAMETRO',hoja:'MONITOR',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
@@ -159,7 +159,7 @@ const ARCHIVOS={
  eco:{nombre:'F-16-P-SC02 PLANTILLA ECOGRAFO V3.xlsx',busca:'PLANTILLA ECOGRAFO',carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:'CONVEXO',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
   celdas:{nombre:'B14',contacto:'F14',direccion:'B16',telefono:'F16',lugar:'H36',metrologo:'G149',recepcion:'B145',fecha:'F145',certificado:'I145',tIni:'B149',tFin:'E149',hIni:'B151',hFin:'E151',equipo:'B155',serie:'F155',marca:'B157',activo:'F157',modelo:'B159',ubicacion:'F159'},
   extra:[]},
- esfi:{nombre:'F-20-P-SC02 PLANTILLA ESFIGMOMANOMETRO V6 REVISION MOD 20240809.xlsx',busca:'ESFIGMOMANOMETRO V6 REVISION',carpeta:'1tuTLzFia3lFGGFmyaD_Uyh4PMJARW7OW',hoja:'DATOS PRIMARIOS ESFIGMOMANOMETR',lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
+ esfi:{emision:'G11',nombre:'F-20-P-SC02 PLANTILLA ESFIGMOMANOMETRO V6 REVISION MOD 20240809.xlsx',busca:'ESFIGMOMANOMETRO V6 REVISION',carpeta:'1tuTLzFia3lFGGFmyaD_Uyh4PMJARW7OW',hoja:'DATOS PRIMARIOS ESFIGMOMANOMETR',lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{recepcion:'A7',fecha:'A10',nombre:'A15',contacto:'C15',direccion:'E15',telefono:'G15',certificado:'I15',tIni:'B20',tFin:'E20',hIni:'B21',hFin:'E21',equipo:'B24',serie:'F24',marca:'B25',activo:'F25',modelo:'B26',ubicacion:'F26',metrologo:'A30',lugar:'A33'},extra:[{k:'division',l:'División de escala (mmHg) *',cell:'B27',num:true,def:'2'}]}
 
 };
@@ -638,9 +638,11 @@ async function generarEq(q,est){
   // v58: ecógrafo → los datos generales van en la hoja de cada transductor elegido; «HOJA!celda» va solo a esa hoja
   const HJ=t.hojas?t.hojas(q):[hoja],tH=n=>(meta.sheets.find(s=>s.properties.title.trim()===String(n).trim())||{properties:{title:n}}).properties.title,d=[],put=(a,v)=>{const m=/^(.+)!([A-Z]+\d+)$/.exec(a);if(m)d.push({range:`'${tH(m[1])}'!${m[2]}`,values:[[v]]});else HJ.forEach(h=>d.push({range:`'${h}'!${a}`,values:[[v]]}))},tx=v=>/^[0-9+\-=.,]/.test(v)?"'"+v:v,txt=v=>{v=MAY(v).trim();return v===''?'NI':tx(v)};
   put(C.nombre,tx(MAY(K.nombre).trim()));put(C.contacto,tx(MAY(K.contacto).trim()));put(C.direccion,tx(MAY(K.direccion).trim()));put(C.telefono,tx(MAY(K.telefono).trim()));
-  put(C.lugar,G.lugar==='En Sitio'?'EN SITIO':MAY(a.lab));if(G.metrologo)put(C.metrologo,MAY(G.metrologo));put(C.recepcion,G.recepcion);
+  put(C.lugar,G.lugar==='En Sitio'?'EN SITIO':MAY(a.lab));if(G.metrologo)put(C.metrologo,MAY(G.metrologo));put(C.recepcion,q.acred==='si'&&a.emision&&t.certHoja?fechaEq(q):G.recepcion);
   // v66: fecha de calibración = día en que se tomó el equipo (fechaEq). fCert: plantillas cuyo certificado toma la fecha de la celda de recepción.
   const fT=fechaEq(q);put(C.fecha,fT);if(a.fCert)put(a.fCert,fT);put(C.certificado,"'"+cert(q));
+  // v88: sticker ACREDITADO en plantillas con encabezado recepción/calibración/emisión (manómetros, esfigmo): fecha de recepción = fecha de calibración y «Fecha de emisión» (G11) en blanco
+  if(q.acred==='si'&&a.emision&&t.certHoja)put(t.certHoja+'!'+a.emision,'');
   ['tIni','tFin','hIni','hFin'].forEach(k=>{const n=num(q[k]);put(C[k],n===null?'':n)});
   put(C.equipo,txt(q.equipo));put(C.serie,txt(q.serie));put(C.marca,txt(q.marca));put(C.activo,txt(q.activo));put(C.modelo,txt(q.modelo));put(C.ubicacion,txt(q.ubicacion));
   (a.extra||[]).filter(x=>x.cell&&(!x.cond||x.cond(q))).forEach(x=>put(x.cell,x.texto?txt(q[x.k]):x.num?(capNeg(x,q)&&num(q[x.k])!==null?-Math.abs(num(q[x.k])):num(q[x.k])):String(q[x.k]||'')));
@@ -1160,7 +1162,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v87';
+const VERSION='v88';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
