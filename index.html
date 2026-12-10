@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v88</title>
+<title>Metrología · Intelmedica v89</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1162,7 +1162,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v88';
+const VERSION='v89';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1326,7 +1326,7 @@ function vAjustes(){
 }
 const fFecha=f=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(f||'');return m?`${m[3]}/${m[2]}/${m[1]}`:esc(f||'—')};
 function histLista(){
- const b=norm(HQ),L=HIST.filter(h=>!b||norm([h.st.cli?.nombre,...(h.st.eqs||[]).flatMap(q=>[cert(q),q.serie,q.activo,q.marca,q.modelo,T(q).tipo])].join(' ')).includes(b));
+ const b=norm(HQ),L=HIST.filter(h=>!b||cliCoincide(HQ,h.st.cli?.nombre)||norm([h.st.cli?.nombre,...(h.st.eqs||[]).flatMap(q=>[cert(q),q.serie,q.activo,q.marca,q.modelo,T(q).tipo])].join(' ')).includes(b));
  if(!HIST.length)return'<div class="empty">Aún no hay tomas de datos guardadas. Se guardan al pulsar “Nueva toma de datos”.</div>';
  if(!L.length)return'<div class="empty">No se encontró nada con esa búsqueda.</div>';
  return L.map(h=>{const S=h.st,E=S.eqs||[],g=E.filter(q=>q.hecho).length,tipos=[...new Set(E.map(q=>T(q).tipo))].join(', '),actual=h.id===ST.histId;
@@ -1341,14 +1341,42 @@ function vDrive(){
  <div id="drvLista">${drvLista('')}</div><div class="status" id="estado"></div></div></div>`}
 function drvLista(b){if(DRVF===null)return'<div class="empty">Cargando carpetas de Drive…</div>';const L=DRVF.filter(f=>!b||norm(f.name).includes(norm(b)));
  return L.length?L.slice(0,80).map(f=>`<div class="eq" data-a="drvAbrir" data-id="${esc(f.id)}"><div class="main"><div class="t">${esc(f.name.slice(11))}</div><div class="s">Calibración ${fFecha(f.name.slice(0,10))}</div></div><span class="btn sm">Recuperar</span></div>`).join(''):'<div class="empty">No hay carpetas que coincidan.</div>'}
+/* v89: búsqueda por cliente o N.º de certificado también en Drive (METROLOGIA), en una sola casilla */
+function cliCoincide(qry,nombre){const A=tokCli(qry),B=tokCli(nombre||'');if(!A.length||!B.length)return false;return A.every(a=>B.some(b=>tokIgual(a,b)||(a.length>=2&&b.startsWith(a))))}
+const esNumCert=b=>/^\d{3,}(-\d{0,2})?$/.test(String(b||'').trim());
+let DQ={q:'',res:null,cargando:false,err:''},DQT=0;
+function programarBusqDrive(){clearTimeout(DQT);DQT=setTimeout(()=>buscarDrive(HQ).catch(e=>{if(e instanceof AuthError){token=null;return}DQ.err=e.message;DQ.cargando=false;pintarBusqDrive()}),900)}
+async function buscarDrive(b){b=String(b||'').trim();if(b.length<3||!conectado()||!navigator.onLine){DQ={q:b,res:null,cargando:false,err:''};pintarBusqDrive();return}
+ DQ={q:b,res:null,cargando:true,err:''};pintarBusqDrive();
+ if(!DRVF)DRVF=await listarTomasDrive();const M=new Map(DRVF.map(f=>[f.id,f]));let res=[];
+ if(esNumCert(b)){const fs=(await driveList(`name contains '${dq(b)}' and mimeType='${MIME_XLSX}' and trashed=false`,'id,name,parents')).filter(f=>norm(f.name).startsWith(norm(b))).slice(0,20);
+  for(const f of fs){for(const p of f.parents||[]){let t=M.get(p);if(!t){try{const pm=await driveMeta(p);t=(pm.parents||[]).map(x=>M.get(x)).find(Boolean)}catch(e){if(e instanceof AuthError)throw e}}
+   if(t){res.push({f:t,cert:f.name.split(' ')[0],arch:f.name});break}}}}
+ else res=DRVF.filter(f=>cliCoincide(b,f.name.slice(11))||norm(f.name.slice(11)).includes(norm(b))).slice(0,40).map(f=>({f}));
+ if(norm(DQ.q)!==norm(b))return;DQ={q:b,res,cargando:false,err:''};pintarBusqDrive()}
+function htmlBusqDrive(){const b=String(HQ||'').trim();if(b.length<3)return'';
+ if(!conectado())return'<div class="muted small" style="margin-top:10px">Conéctese a Google para buscar también en los certificados de Drive.</div>';
+ const T0='<div class="card-title" style="margin-top:14px">☁️ En Drive (METROLOGIA) · '+(esNumCert(b)?'certificado':'cliente')+'</div>';
+ if(DQ.err)return T0+`<div class="empty">No se pudo buscar en Drive: ${esc(DQ.err)}</div>`;
+ if(DQ.cargando||norm(DQ.q)!==norm(b)||!DQ.res)return T0+'<div class="empty">Buscando en Drive…</div>';
+ if(!DQ.res.length)return T0+'<div class="empty">No se encontró en Drive.</div>';
+ return T0+DQ.res.map(r=>`<div class="eq" data-a="buscAbrir" data-id="${esc(r.f.id+'|'+(r.cert||''))}"><div class="main"><div class="t">${r.cert?esc(r.cert)+' · ':''}${esc(r.f.name.slice(11))}</div><div class="s">${r.arch?esc(r.arch)+'<br>':''}Calibración ${fFecha(r.f.name.slice(0,10))}</div></div><span class="btn sm">Abrir</span></div>`).join('')}
+function pintarBusqDrive(){const d=$('#histDrive');if(d)d.innerHTML=htmlBusqDrive()}
+// Abrir un resultado de Drive: si la toma está en el Historial se abre esa; si no, se recupera desde Drive.
+function tomaLocal(fid,c){const f=(DRVF||[]).find(x=>x.id===fid);
+ if(c){const h=HIST.find(h=>(h.st.eqs||[]).some(q=>norm(cert(q))===norm(c)));if(h)return h}
+ if(!f)return null;const fe=f.name.slice(0,10),cl=f.name.slice(11);
+ return HIST.find(h=>(cliCoincide(cl,h.st.cli?.nombre)||norm(clienteCortoDe(h.st.cli?.nombre))===norm(cl))&&(h.st.gen?.fecha===fe||(h.st.eqs||[]).some(q=>fechaEqDe(q,h.st)===fe)))||null}
+const clienteCortoDe=n=>{try{return clienteCorto(n)}catch(e){return n||''}};
+const fechaEqDe=(q,S)=>{if(q.fToma)return q.fToma;const m=/^q([0-9a-z]{8})/.exec(q.id||''),t=m?parseInt(m[1],36):NaN;return t>1.6e12&&t<4e12?fLocal(t):S.gen?.fecha};
 function vHistorial(){
  return topbar('Historial','Tomas de datos anteriores','cerrarHist')+`<div class="content">
  ${tarjetaSync()}
  <div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">☁️ ¿No está la toma que busca?</div><p class="small" style="margin-top:0">Si la tomó en otro dispositivo o navegador, o se borraron los datos, se puede armar de nuevo con los certificados ya generados en Drive.</p><button class="btn navy block" data-a="verDrive">☁️ Recuperar desde Drive</button></div>
  <div class="card"><div class="card-title">📋 Tomas de datos (${HIST.length})</div>
  <p class="muted small" style="margin-top:0">Abra una toma de datos para corregirla y volver a generar sus certificados.</p>
- <input id="histQ" value="${esc(HQ)}" placeholder="Buscar cliente, certificado o serie" autocomplete="off" style="margin-bottom:10px">
- <div id="histLista">${histLista()}</div></div></div>`;
+ <input id="histQ" value="${esc(HQ)}" placeholder="Buscar por cliente o N.º de certificado" autocomplete="off" style="margin-bottom:10px">
+ <div id="histLista">${histLista()}</div><div id="histDrive">${htmlBusqDrive()}</div><div class="status" id="estado"></div></div></div>`;
 }
 let VISTA='',VISTA_PREV='';
 function vLogin(){
@@ -1383,7 +1411,7 @@ const ACT={
  cerrarLogin:()=>{VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render()},
  conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();render();sincronizar(true).catch(()=>{})}),
  ajustes:()=>{VISTA='ajustes';render();scrollTo(0,0)},
- historial:()=>{VISTA='historial';render();scrollTo(0,0);sincronizar(true).catch(()=>{})},
+ historial:()=>{VISTA='historial';DRVF=null;DQ.q='';render();scrollTo(0,0);sincronizar(true).catch(()=>{});if(String(HQ).trim().length>=3)programarBusqDrive()},
  syncAhora:()=>run(async()=>{if(!conectado())await conectar();SYNC_ERR='';render();const ok=await sincronizar(true);render();if(ok)toast('☁️ Sincronizado ✔');else if(SYNC_ERR)toast(SYNC_ERR,'err')}),
  instalar:()=>{if(INSTP){const e=INSTP;e.prompt();e.userChoice.then(r=>{if(r&&r.outcome==='accepted'){INSTP=null;toast('Instalando Metrología ✔')}render()}).catch(()=>{});return}
   if(VISTA!=='instalar')VISTA_PREV=VISTA;VISTA='instalar';render();scrollTo(0,0)},
@@ -1405,6 +1433,7 @@ const ACT={
  volverToma:()=>{const h=HIST.find(x=>x.id===ST.volver?.id);if(!h)return;ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.histId=h.id;if(ST.eqs.some(q=>!q.hecho))ST.paso='equipos';delete ST.volver;VISTA='';guardar();render();if(ST.paso==='equipos')irAlUltimo();else scrollTo(0,0);toast('Toma de datos recuperada ✔')},
  cerrarInst:()=>{VISTA=VISTA_PREV==='instalar'?'':VISTA_PREV;render();scrollTo(0,0)},
  cerrarHist:()=>{VISTA='';render();scrollTo(0,0)},
+ buscAbrir:v=>{const[fid,c]=String(v).split('|');const h=tomaLocal(fid,c);if(h)return ACT.histAbrir(h.id);return ACT.drvAbrir(fid)},   // v89
  histAbrir:id=>{const h=HIST.find(x=>x.id===id);if(!h)return;
   if(ST.histId!==id&&ST.eqs.length)archivar();   // la toma actual no se pierde: queda en el historial
   ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.eqs.forEach(migrarMPa);ST.histId=id;ST.paso='generar';ST.editando='';ST.marcarVacios='';
@@ -1502,7 +1531,7 @@ document.addEventListener('mouseup',ev=>{if(esReemplazo(ev.target)&&document.act
 document.addEventListener('input',ev=>{
  const el=ev.target,d=el.dataset;
  if(el.id==='ajBloq'){AJ.bloq=+el.value||5;saveLS(KEY+'_aj',AJ);marcaAct();return}
- if(el.id==='histQ'){HQ=el.value;const l=$('#histLista');if(l)l.innerHTML=histLista();return}
+ if(el.id==='histQ'){HQ=el.value;const l=$('#histLista');if(l)l.innerHTML=histLista();pintarBusqDrive();programarBusqDrive();return}
  if(el.id==='drvQ'){const l=$('#drvLista');if(l)l.innerHTML=drvLista(el.value);return}
  if(el.tagName==='INPUT'&&(d.g||d.q||d.cell)&&el.type!=='date'&&el.value!==MAY(el.value)){const a=el.selectionStart,b=el.selectionEnd;el.value=MAY(el.value);try{el.setSelectionRange(a,b)}catch(e){}}
  if(d.g==='cli'||d.g==='gen'){ST[d.g][d.k]=el.value;if(d.g==='cli'&&d.k==='nombre'){const b=$('#btnSig');if(b)b.disabled=!(el.value.trim()&&ST.tpl);clearTimeout(window.tCli);window.tCli=setTimeout(()=>revisarCli(el,true),1200)}guardar();return}
