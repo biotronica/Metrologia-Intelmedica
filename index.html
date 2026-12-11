@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v100</title>
+<title>Metrología · Intelmedica v101</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -413,6 +413,7 @@ function eqNuevo(prev){const t=T(),v={},mismo=prev&&(prev.tpl||ST.tpl)===ST.tpl;
 // Borradores de la versión anterior (solo flujómetro): se pasan al formato nuevo.
 function migrarDEA(L){(L||[]).forEach(q=>{if(q.tpl!=='dea'&&q.tpl!=='deam')return;q.v=q.v||{};PUNTOS(TIPOS[q.tpl]).forEach(p=>{if(!p.prog.fijo&&(q.v[p.prog.cell]===undefined||q.v[p.prog.cell]===''))q.v[p.prog.cell]=String(p.prog.def)})})}   // v93
 migrarDEA(ST.eqs);(HIST||[]).forEach(h=>migrarDEA(h.st?.eqs));
+setTimeout(()=>{try{unirCopias()}catch(e){console.warn(e)}},0);   // v101
 (function(){(ST.eqs||[]).forEach(q=>{if(!q.tpl&&ST.tpl)q.tpl=ST.tpl;if(q.noReal&&q.certificado){q.certAnt=q.certificado;q.certificado=''}})})(); // v81: libera el N.º de los no realizados
 (function migrar(){let c=false;(ST.eqs||[]).forEach(q=>{if(q.v||!q.nom)return;q.v={};['B','C','D'].forEach((col,j)=>{q.v[col+'149']=String(q.nom[j]??'');(q.lec[j]||[]).forEach((x,i)=>q.v[col+(150+i)]=x)});delete q.nom;delete q.lec;c=true});if(c&&!ST.tpl)ST.tpl='flujo'})();
 // N.º de certificado: sticker NO acreditado → número-AA (año de calibración), p. ej. 42710-26;
@@ -1206,7 +1207,7 @@ async function sincronizar(traer){
     ['cli','gen','eqs'].forEach(k=>ST[k]=st[k]);ST.eqs.forEach(q=>{try{migrarMPa(q)}catch(e){}if(q.noReal&&q.certificado){q.certAnt=q.certificado;q.certificado=''}});saveLS(KEY,ST);act++}
    else{const i=HIST.findIndex(x=>x.id===id);const e={id,ts:upd||Date.now(),st:copiaSync(st)};e.st.histId=id;if(i>=0){HIST[i]=e;act++}else{HIST.unshift(e);nuevas++}}
    SYNC.m[id]={fid:f.id,upd,h}}
-  HIST.sort((a,b)=>b.ts-a.ts);guardarHist();
+  HIST.sort((a,b)=>b.ts-a.ts);guardarHist();unirCopias();   // v101
   // 2) SUBIR lo que cambió aquí
   for(const l of locales){const m=SYNC.m[l.id]||{},h=huella(l.st);if(m.h===h&&m.fid)continue;
    const upd=Date.now(),cuerpo=JSON.stringify({v:1,id:l.id,upd,dev:aparato(),st:copiaSync(l.st)});
@@ -1268,7 +1269,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v100';
+const VERSION='v101';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1436,15 +1437,50 @@ function vAjustes(){
  <div class="card"><details><summary>Cómo funciona</summary><ol class="small muted"><li>Datos del cliente y de la calibración, una sola vez.</li><li>Primero se elige el tipo de equipo (flujómetro, manómetro de baja o de alta, manovacuómetro o ventilador) y se usa su plantilla.</li><li>Cada equipo: N.º de certificado, identificación, condiciones ambientales y lecturas.</li><li>Generar: se copia la plantilla oficial, se escriben los datos en sus celdas de entrada y se guarda el Excel en Drive › Documentos compartidos › ${CONFIG.CARPETA_METRO} › fecha y cliente › tipo de equipo. Las fórmulas y la gráfica de la plantilla calculan el certificado.</li></ol></details></div></div>`;
 }
 const fFecha=f=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(f||'');return m?`${m[3]}/${m[2]}/${m[1]}`:esc(f||'—')};
+/* ============ v101: Historial agrupado por cliente ============
+   Cada cliente aparece una sola vez; adentro se ven todos sus equipos por fecha de toma y el botón «Continuar con este cliente».
+   Las copias que dejó la sincronización («(COPIA …)», v72) se unen a su toma original: si el mismo equipo está en las dos,
+   queda el de la toma más reciente. */
+const sinCopia=n=>String(n||'').replace(/\s*\(COPIA[^)]*\)\s*$/i,'');
+const claveCli=n=>norm(sinCopia(n)).replace(/[^a-z0-9]/g,'');
+let HCLI='';
+function tomasHist(){const L=HIST.map(h=>({id:h.id,ts:h.ts||0,st:h.id===ST.histId?ST:h.st,actual:h.id===ST.histId}));
+ if(conDatos(ST)&&ST.histId&&!L.some(x=>x.id===ST.histId))L.unshift({id:ST.histId,ts:Date.now(),st:ST,actual:true});return L}
+function unirCopias(){let n=0;
+ for(const c of HIST.filter(h=>/\(COPIA[^)]*\)\s*$/i.test(h.st?.cli?.nombre||''))){
+  const base=c.id.replace(/c[0-9a-z]+$/,''),o=base!==c.id?HIST.find(h=>h.id===base):null,stO=ST.histId===base?ST:o?.st;
+  if(!stO){c.st.cli.nombre=sinCopia(c.st.cli.nombre);n++;continue}   // ya no está la original: la copia queda como toma normal
+  const masNueva=(c.ts||0)>(o?.ts||0);
+  (c.st.eqs||[]).forEach(q=>{const i=stO.eqs.findIndex(x=>x.id===q.id);if(i<0)stO.eqs.push(q);else if(masNueva)stO.eqs[i]=q});
+  HIST=HIST.filter(h=>h!==c);if(o){o.ts=Math.max(o.ts||0,c.ts||0)}n++}
+ if(n){guardarHist();if(ST.histId)guardar();try{programarSync()}catch(e){}}return n}
+function gruposCli(){const G=new Map();
+ for(const t of tomasHist()){const k=claveCli(t.st.cli?.nombre)||'(sin cliente)';const g=G.get(k)||{k,nombre:'',tomas:[],ts:0};
+  g.tomas.push(t);if(t.ts>=g.ts){g.ts=t.ts;g.nombre=MAY(sinCopia(t.st.cli?.nombre))||'SIN CLIENTE'}G.set(k,g)}
+ return [...G.values()].sort((a,b)=>b.ts-a.ts)}
+const eqsGrupo=g=>g.tomas.flatMap(t=>(t.st.eqs||[]).map(q=>({q,t})));
+const fEqH=(q,S)=>fechaEqDe(q,S)||S.gen?.fecha||'';
+const nubeTxt=E=>{const H=E.filter(q=>q.hecho&&!q.noReal);return H.length?` · <b style="color:${H.every(q=>q.campo)?'#2e8b57':'#b07a00'}">${H.every(q=>q.campo)?'☑ ☁️ en DATOS EN CAMPO':`☐ ☁️ ${H.filter(q=>q.campo).length} de ${H.length} en DATOS EN CAMPO`}</b>`:''};
 function histLista(){
- const b=norm(HQ),L=HIST.filter(h=>!b||cliCoincide(HQ,h.st.cli?.nombre)||norm([h.st.cli?.nombre,...(h.st.eqs||[]).flatMap(q=>[cert(q),q.serie,q.activo,q.marca,q.modelo,T(q).tipo])].join(' ')).includes(b));
- if(!HIST.length)return'<div class="empty">Aún no hay tomas de datos guardadas. Se guardan al pulsar “Nueva toma de datos”.</div>';
+ if(!HIST.length&&!conDatos(ST))return'<div class="empty">Aún no hay tomas de datos guardadas. Se guardan al pulsar “Nueva toma de datos”.</div>';
+ const b=norm(HQ),L=gruposCli().filter(g=>!b||cliCoincide(HQ,g.nombre)||norm([g.nombre,...eqsGrupo(g).flatMap(({q})=>[cert(q),q.serie,q.activo,q.marca,q.modelo,T(q).tipo])].join(' ')).includes(b));
  if(!L.length)return'<div class="empty">No se encontró nada con esa búsqueda.</div>';
- return L.map(h=>{const S=h.st,E=S.eqs||[],g=E.filter(q=>q.hecho).length,tipos=[...new Set(E.map(q=>T(q).tipo))].join(', '),actual=h.id===ST.histId;
-  return`<div class="eq" style="cursor:default;align-items:flex-start"><div class="main"><div class="t">${esc(MAY(S.cli?.nombre)||'SIN CLIENTE')}${actual?' <span class="chip warn">Abierta</span>':''}</div>
-  <div class="s">Calibración ${fFecha(S.gen?.fecha)} · ${E.length} equipo(s)${E.length?' · '+(g===E.length?'todos generados':`${g} de ${E.length} generado(s)`):''}${(H=>H.length?` · <b style="color:${H.every(q=>q.campo)?'#2e8b57':'#b07a00'}">${H.every(q=>q.campo)?'☑ ☁️ en DATOS EN CAMPO':`☐ ☁️ ${H.filter(q=>q.campo).length} de ${H.length} en DATOS EN CAMPO`}</b>`:'')(E.filter(q=>q.hecho&&!q.noReal))}<br>${esc(tipos)}</div>
-  <div class="s" style="margin-top:4px">${E.map(q=>q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:'').join(' ')}</div></div>
-  <div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" data-a="histAbrir" data-id="${h.id}">Abrir</button><button class="btn sm ghost" data-a="histBorrar" data-id="${h.id}" title="Borrar del historial">🗑</button></div></div>`}).join('')}
+ return L.map(g=>{const E=eqsGrupo(g).map(x=>x.q),gen=E.filter(q=>q.hecho).length,F=[...new Set(eqsGrupo(g).map(({q,t})=>fEqH(q,t.st)).filter(Boolean))].sort(),abierta=g.tomas.some(t=>t.actual);
+  return`<div class="eq" data-a="histCli" data-id="${esc(g.k)}"><div class="main"><div class="t">${esc(g.nombre)}${abierta?' <span class="chip warn">Abierta</span>':''}</div>
+  <div class="s">${E.length} equipo(s)${E.length?' · '+(gen===E.length?'todos generados':`${gen} de ${E.length} generado(s)`):''}${nubeTxt(E)}<br>${F.length?(F.length>1?`${fFecha(F[0])} a ${fFecha(F[F.length-1])} · ${F.length} días`:fFecha(F[0])):''}</div></div><span class="btn sm">Ver ›</span></div>`}).join('')}
+function vHistCli(){const g=gruposCli().find(x=>x.k===HCLI);if(!g){HCLI='';return vHistorial()}
+ const L=eqsGrupo(g),F=[...new Set(L.map(({q,t})=>fEqH(q,t.st)))].sort().reverse(),ult=g.tomas.slice().sort((a,b)=>b.ts-a.ts)[0];
+ const fila=({q,t})=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span> `:''}${esc(q.equipo||T(q).equipo)}${q.marca?' · '+esc(q.marca):''}${q.modelo?' '+esc(q.modelo):''}</div>
+  <div class="s">S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''} · ${q.noReal?'<span class="chip">🚫 No realizado</span>':q.hecho?'<span class="chip ok">Generado</span>':'<span class="chip warn">Sin generar</span>'}${q.hecho&&!q.noReal?(q.campo?' ☁️':' <span class="muted">☐ ☁️</span>'):''}
+  ${q.hecho?`<br><a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:''}</div></div><button class="btn sm ghost" data-a="histAbrir" data-id="${esc(t.id)}">Abrir toma</button></div>`;
+ return topbar('Historial',g.nombre,'histVolver')+`<div class="content">
+ <div class="card"><div class="card-title">🏥 ${esc(g.nombre)}</div><p class="small" style="margin-top:0">${L.length} equipo(s) en ${F.length} día(s) de toma${nubeTxt(L.map(x=>x.q))}</p>
+ <button class="btn navy block" data-a="histAbrir" data-id="${esc(ult.id)}">▶ Continuar con este cliente</button>
+ <p class="muted small" style="margin:6px 0 0">Abre la toma más reciente (${fFecha(ult.st.gen?.fecha)}) para agregar equipos, corregir o generar.</p></div>
+ <div class="card"><div class="card-title">📋 Equipos por fecha de toma</div>
+ ${F.map(f=>{const G=L.filter(x=>fEqH(x.q,x.t.st)===f);return`<div class="bloqF">📅 Tomados el ${esc(f||'—')} · ${G.length} equipo${G.length>1?'s':''}</div>`+G.map(fila).join('')}).join('')}</div>
+ <div class="card"><div class="card-title">🗂 Tomas guardadas (${g.tomas.length})</div>${g.tomas.slice().sort((a,b)=>b.ts-a.ts).map(t=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">Recepción ${fFecha(t.st.gen?.fecha)}${t.actual?' <span class="chip warn">Abierta</span>':''}</div><div class="s">${(t.st.eqs||[]).length} equipo(s)</div></div>
+  <div style="display:flex;gap:6px"><button class="btn sm" data-a="histAbrir" data-id="${esc(t.id)}">Abrir</button>${HIST.some(h=>h.id===t.id)?`<button class="btn sm ghost" data-a="histBorrar" data-id="${esc(t.id)}" title="Borrar del historial">🗑</button>`:''}</div></div>`).join('')}</div></div>`}
 function vDrive(){
  return topbar('Recuperar desde Drive','Certificados ya generados','cerrarDrive')+`<div class="content"><div class="card"><div class="card-title">☁️ Tomas de datos en Drive</div>
  <p class="muted small" style="margin-top:0">Elija la carpeta (fecha y cliente). La app lee los certificados que ya están en Drive y arma de nuevo la toma de datos completa: cliente, equipos y lecturas. Puede seguir agregando equipos o volver a generar.</p>
@@ -1484,8 +1520,8 @@ function vHistorial(){
  return topbar('Historial','Tomas de datos anteriores','cerrarHist')+`<div class="content">
  ${tarjetaSync()}
  <div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">☁️ ¿No está la toma que busca?</div><p class="small" style="margin-top:0">Si la tomó en otro dispositivo o navegador, o se borraron los datos, se puede armar de nuevo con los certificados ya generados en Drive.</p><button class="btn navy block" data-a="verDrive">☁️ Recuperar desde Drive</button></div>
- <div class="card"><div class="card-title">📋 Tomas de datos (${HIST.length})</div>
- <p class="muted small" style="margin-top:0">Abra una toma de datos para corregirla y volver a generar sus certificados.</p>
+ <div class="card"><div class="card-title">📋 Clientes (${gruposCli().length})</div>
+ <p class="muted small" style="margin-top:0">Toque un cliente para ver todos sus equipos por fecha y continuar con él.</p>
  <input id="histQ" value="${esc(HQ)}" placeholder="Buscar por cliente o N.º de certificado" autocomplete="off" style="margin-bottom:10px">
  <div id="histLista">${histLista()}</div><div id="histDrive">${htmlBusqDrive()}</div><div class="status" id="estado"></div></div></div>`;
 }
@@ -1504,7 +1540,7 @@ async function verificarGenerados(){if(VERIF_ON||!token||!navigator.onLine)retur
  if(n){guardar();if(!ST.editando&&!VISTA)render();toast(`${n} certificado(s) ya no estaban en Drive (papelera): quedan por generar`)}}
 function render(){
  if(!VISTA&&!ST.editando&&(ST.paso==='equipos'||ST.paso==='generar')&&Date.now()-VERIF>60e3){VERIF=Date.now();setTimeout(()=>verificarGenerados().catch(()=>{}),300)}
- const V=VISTA==='login'?vLogin:VISTA==='ajustes'?vAjustes:VISTA==='historial'?vHistorial:VISTA==='instalar'?vInstalar:VISTA==='drive'?vDrive:ST.editando?vEditor:{cliente:vCliente,equipos:vEquipos,generar:vGenerar}[ST.paso]||vCliente;
+ const V=VISTA==='login'?vLogin:VISTA==='ajustes'?vAjustes:VISTA==='historial'?(HCLI?vHistCli:vHistorial):VISTA==='instalar'?vInstalar:VISTA==='drive'?vDrive:ST.editando?vEditor:{cliente:vCliente,equipos:vEquipos,generar:vGenerar}[ST.paso]||vCliente;
  $('#app').innerHTML=V();
  marcarEnCurso();
 }
@@ -1523,7 +1559,7 @@ const ACT={
  cerrarLogin:()=>{VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render()},
  conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();cargarBaseDEA().catch(()=>{});render();sincronizar(true).catch(()=>{})}),
  ajustes:()=>{VISTA='ajustes';render();scrollTo(0,0)},
- historial:()=>{VISTA='historial';DRVF=null;DQ.q='';render();scrollTo(0,0);sincronizar(true).catch(()=>{});if(String(HQ).trim().length>=3)programarBusqDrive()},
+ historial:()=>{VISTA='historial';HCLI='';DRVF=null;DQ.q='';render();scrollTo(0,0);sincronizar(true).catch(()=>{});if(String(HQ).trim().length>=3)programarBusqDrive()},
  syncAhora:()=>run(async()=>{if(!conectado())await conectar();SYNC_ERR='';render();const ok=await sincronizar(true);render();if(ok)toast('☁️ Sincronizado ✔');else if(SYNC_ERR)toast(SYNC_ERR,'err')}),
  instalar:()=>{if(INSTP){const e=INSTP;e.prompt();e.userChoice.then(r=>{if(r&&r.outcome==='accepted'){INSTP=null;toast('Instalando Metrología ✔')}render()}).catch(()=>{});return}
   if(VISTA!=='instalar')VISTA_PREV=VISTA;VISTA='instalar';render();scrollTo(0,0)},
@@ -1546,7 +1582,9 @@ const ACT={
  cerrarInst:()=>{VISTA=VISTA_PREV==='instalar'?'':VISTA_PREV;render();scrollTo(0,0)},
  cerrarHist:()=>{VISTA='';render();scrollTo(0,0)},
  buscAbrir:v=>{const[fid,c]=String(v).split('|');const h=tomaLocal(fid,c);if(h)return ACT.histAbrir(h.id);return ACT.drvAbrir(fid)},   // v89
- histAbrir:id=>{const h=HIST.find(x=>x.id===id);if(!h)return;
+ histCli:k=>{HCLI=k;render();scrollTo(0,0)},   // v101
+ histVolver:()=>{HCLI='';render();scrollTo(0,0)},
+ histAbrir:id=>{HCLI='';if(id===ST.histId&&!HIST.some(x=>x.id===id)){VISTA='';ST.editando='';guardar();render();scrollTo(0,0);return}const h=HIST.find(x=>x.id===id);if(!h)return;
   if(ST.histId!==id&&ST.eqs.length)archivar();   // la toma actual no se pierde: queda en el historial
   ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.eqs.forEach(migrarMPa);migrarDEA(ST.eqs);ST.histId=id;ST.paso='generar';ST.editando='';ST.marcarVacios='';
   VISTA='';guardar();render();scrollTo(0,0);toast('Toma de datos abierta: puede corregir y volver a generar')},
