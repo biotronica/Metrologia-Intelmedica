@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v99</title>
+<title>Metrología · Intelmedica v100</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -111,15 +111,15 @@ const CONFIG={
 };
 // Plantillas oficiales de metrología (archivos en Drive) y las celdas de entrada de cada una.
 const ARCHIVOS={
- flujo:{nombre:'F-23-P-SC02 PLANTILLA FLUJOMETRO V4.xlsx',busca:'PLANTILLA FLUJOMETRO',hoja:'FLUJOMETRO',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
+ flujo:{carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',nombre:'F-23-P-SC02 PLANTILLA FLUJOMETRO V4.xlsx',busca:'PLANTILLA FLUJOMETRO',hoja:'FLUJOMETRO',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B107',recepcion:'B128',fecha:'F128',certificado:'J128',tIni:'B132',tFin:'E132',hIni:'B134',hFin:'E134',equipo:'B138',serie:'F138',marca:'B140',activo:'F140',modelo:'B142',ubicacion:'F142'}},
- mano:{emision:'G11',nombre:'F-51-P-SC02 PLANTILLA MANOMETRO BAJA ALTA MANOVACUOMETRO V6.xlsx',busca:'PLANTILLA MANOMETRO',hoja:'DATOS PRIMARIOS MANOMETROS',lab:'Laboratorio de Metrología de INTELMEDICA CORP',
+ mano:{carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',emision:'G11',nombre:'F-51-P-SC02 PLANTILLA MANOMETRO BAJA ALTA MANOVACUOMETRO V6.xlsx',busca:'PLANTILLA MANOMETRO',hoja:'DATOS PRIMARIOS MANOMETROS',lab:'Laboratorio de Metrología de INTELMEDICA CORP',
   celdas:{recepcion:'A7',fecha:'A10',nombre:'A15',contacto:'C15',direccion:'E15',telefono:'G15',certificado:'I15',tIni:'B20',tFin:'E20',hIni:'B21',hFin:'E21',equipo:'B24',serie:'F24',marca:'B25',activo:'F25',modelo:'B26',ubicacion:'F26',metrologo:'A31',lugar:'A34'},
   extra:[{k:'capacidad',l:'Capacidad máxima *',cell:'B27',num:true},{k:'unidades',l:'Unidades *',cell:'F27',opts:['psi','bar','kPa','MPa','mmHg','inHg','cmH2O','kgf/cm²']},{k:'resolucion',l:'Resolución *',cell:'B28',num:true}]},
- mon:{fCert:'B9',nombre:'F-34-P-SC02 PLANTILLA MONITOR MULTIPARAMETRO V3.xlsx',busca:'PLANTILLA MONITOR MULTIPARAMETRO',hoja:'MONITOR',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
+ mon:{carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',fCert:'B9',nombre:'F-34-P-SC02 PLANTILLA MONITOR MULTIPARAMETRO V3.xlsx',busca:'PLANTILLA MONITOR MULTIPARAMETRO',hoja:'MONITOR',lab:'Laboratorio de Metrología de INTELMEDICA CORP ',
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B168',recepcion:'B189',fecha:'F189',certificado:'J189',tIni:'B193',tFin:'E193',hIni:'B195',hFin:'E195',equipo:'B199',serie:'F199',marca:'B201',activo:'F201',modelo:'B203',ubicacion:'F203'},
   extra:[{k:'ibp',l:'Presión invasiva (IBP) *',opts:['NO TIENE','CANAL 1','CANAL 1 Y 2']}]},
- vent:{nombre:'F-48-P-SC02 PLANTILLA VENTILADOR - MAQ. ANESTESIA V3.xlsx',busca:'PLANTILLA VENTILADOR',hoja:'VENTILADOR',
+ vent:{carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',nombre:'F-48-P-SC02 PLANTILLA VENTILADOR - MAQ. ANESTESIA V3.xlsx',busca:'PLANTILLA VENTILADOR',hoja:'VENTILADOR',
   // v51: la plantilla trae área de impresión A1:J208, que incluye la toma de datos (desde la fila 140) y las columnas I:J vacías del
   // certificado; por eso el certificado salía corrido a la izquierda. Se imprime solo el certificado: A1:H139 (hasta «FIN DE CERTIFICADO»).
   area:'$A$1:$H$139',lab:'Laboratorio de Metrología de\nINTELMEDICA CORP ',
@@ -573,6 +573,10 @@ async function carpetaCliente(){
  if(!f)return null;
  ST.carpeta={id:f.id,name:f.name,cliente:norm(n)};guardar();return ST.carpeta;
 }
+// v100: ventilador, flujómetro, monitor y manómetros no tenían carpeta fija y la app podía tomar una copia de la plantilla
+// modificada por otro metrólogo (el ventilador salió con todo corrido 5 filas). Ahora usan «Plantillas en blanco» y se
+// olvida el id que cada aparato tenía guardado para esas plantillas.
+if(AJ.tplFix!=='v100'){['flujo','mano','mvac','mon','vent'].forEach(k=>{if(AJ.tplIds)delete AJ.tplIds[k]});Object.keys(AJ.tplIds||{}).forEach(k=>{const t=TIPOS[k];if(t&&['flujo','mano','mon','vent'].includes(t.archivo))delete AJ.tplIds[k]});AJ.tplFix='v100';saveLS(KEY+'_aj',AJ)}
 async function plantilla(q){
  const t=A(q),ka=T(q).archivo;let id=AJ.tplIds[ka];
  if(!id){let f=t.carpeta?await driveList(`name='${dq(t.nombre)}' and '${dq(t.carpeta)}' in parents and trashed=false`).catch(e=>{if(e instanceof AuthError)throw e;return[]}):[];   // v56: la copia de la carpeta oficial
@@ -1264,7 +1268,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v99';
+const VERSION='v100';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
