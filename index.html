@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v93</title>
+<title>Metrología · Intelmedica v94</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1099,8 +1099,7 @@ const claveDEA=q=>norm(q.marca||'')+'|'+norm(q.modelo||'');
 /* v91: BASE DEA — hoja de Google «BASE DEA» en METROLOGIA (MARCA | MODELO | PLANTILLA F-12/F-13), compartida por todos los aparatos.
    MODELO vacío = todos los modelos de esa marca; la fila con modelo gana sobre la de solo marca. Los modelos nuevos que se
    responden en la app se agregan solos. Copia local en AJ.deaBase (sirve sin internet). Se crea con los modelos conocidos. */
-const DEA_HOJA='BASE DEA',DEA_SEMILLA=[['PHILIPS','','F-13'],['DEFIBTECH','','F-13'],['CU MEDICAL','','F-13'],['HEARTSINE','','F-12'],['ZOLL','','F-12'],
- ['CARDIAC SCIENCE','','F-12'],['PHYSIO-CONTROL','','F-12'],['STRYKER','','F-12'],['LIFEPAK','','F-12'],['MINDRAY','','F-12'],['NIHON KOHDEN','','F-12'],['PRIMEDIC','','F-12']];
+const DEA_HOJA='BASE DEA',DEA_SEMILLA=[["PHILIPS", "", "F-13", 150, 150, "", "Todos los HeartStart: SMART Biphasic 150 J fija"], ["PHILIPS", "HEARTSTART FRX", "F-13", 150, 150, "", "Ficha técnica Philips: 150 J fija"], ["PHILIPS", "HS1", "F-13", 150, 150, "", "HeartStart HS1: 150 J fija"], ["PHILIPS", "ONSITE", "F-13", 150, 150, "", "HeartStart OnSite: 150 J fija"], ["DEFIBTECH", "", "F-13", 150, 150, "", "Lifeline / Lifeline VIEW / AUTO: adulto 150 J"], ["CU MEDICAL", "I-PAD SP1", "F-13", 150, 150, "", "i-PAD CU-SP1: adulto 150 J"], ["CU MEDICAL", "I-PAD NF1200", "F-13", 200, 200, "", "NF1200: 200 J (verificar en el equipo)"], ["ZOLL", "", "F-12", 120, 150, 200, "AED Plus / AED 3 / AED Pro: 120·150·200 J"], ["ZOLL", "AED PLUS", "F-12", 120, 150, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["ZOLL", "AED 3", "F-12", 120, 150, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["ZOLL", "AED PRO", "F-12", 120, 150, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["HEARTSINE", "", "F-12", 150, 150, 200, "samaritan PAD 350P/360P/450P/500P: 150·150·200 J"], ["PHYSIO-CONTROL", "", "F-12", 200, 300, 360, "LIFEPAK CR Plus / CR2 / 1000 / EXPRESS: 200·300·360 J"], ["STRYKER", "", "F-12", 200, 300, 360, "LIFEPAK: 200·300·360 J"], ["LIFEPAK", "", "F-12", 200, 300, 360, "200·300·360 J (configurable 150–360 J)"], ["LIFEPAK", "CR2", "F-12", 200, 300, 360, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["LIFEPAK", "1000", "F-12", 200, 300, 360, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["LIFEPAK", "CR PLUS", "F-12", 200, 300, 360, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["MINDRAY", "", "F-12", 200, 300, 360, "BeneHeart C1A / C2 / D1: 200·300·360 J"], ["NIHON KOHDEN", "", "F-12", 150, 200, 200, "Cardiolife AED-2100 / AED-3100: 150·200·200 J"], ["NIHON KOHDEN", "AED-3100", "F-12", 150, 200, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["NIHON KOHDEN", "AED-2100", "F-12", 150, 200, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["SCHILLER", "FRED PA-1", "F-12", 150, 200, 200, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["SCHILLER", "FRED EASY", "F-12", 90, 130, 150, "Ficha técnica del fabricante (config. de fábrica, modo adulto)"], ["PRIMEDIC", "", "F-12", 200, 300, 360, "HeartSave: 200·300·360 J"], ["CARDIAC SCIENCE", "", "F-12", "", "", "", "Powerheart G3/G5: energía variable escalonada (95–354 J según impedancia). Anotar la del equipo"], ["BEXEN", "REANIBEX 100", "F-12", 150, 200, 200, "Adulto 150–200 J (verificar secuencia en el equipo)"]];   // v94: marca, modelo, plantilla, descargas 1-2-3 (J), fuente
 const plantDEA=x=>/13/.test(x)?'dea':/12/.test(x)?'deam':'';
 let DEA_ID=null,DEA_P=null;
 async function hojaDEA(){if(DEA_ID)return DEA_ID;
@@ -1109,12 +1108,12 @@ async function hojaDEA(){if(DEA_ID)return DEA_ID;
  if(f.length)return DEA_ID=f[0].id;
  const n=await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:DEA_HOJA,mimeType:GSHEET,parents:[met]})});
  const viejos=Object.entries(AJ.deaMod||{}).map(([k,v])=>{const[m,o]=k.split('|');return[MAY(m),MAY(o),v==='dea'?'F-13':'F-12']});
- await api(SH+n.id+'/values/A1:append?valueInputOption=RAW',{method:'POST',body:JSON.stringify({values:[['MARCA','MODELO (vacío = todos los de la marca)','PLANTILLA (F-12 tres descargas / F-13 150 J)'],...DEA_SEMILLA,...viejos]})});
+ await api(SH+n.id+'/values/A1:append?valueInputOption=RAW',{method:'POST',body:JSON.stringify({values:[['MARCA','MODELO (vacío = todos los de la marca)','PLANTILLA (F-12 tres descargas / F-13 fija)','DESCARGA 1 (J)','DESCARGA 2 (J)','DESCARGA 3 (J)','FUENTE / NOTA'],...DEA_SEMILLA,...viejos]})});
  return DEA_ID=n.id}
-function cargarBaseDEA(){return DEA_P=DEA_P||(async()=>{try{const id=await hojaDEA(),r=await api(SH+id+'/values/'+encodeURIComponent('A2:C'));
-  AJ.deaBase=(r.values||[]).map(x=>({marca:String(x[0]||'').trim(),modelo:String(x[1]||'').trim(),k:plantDEA(String(x[2]||''))})).filter(x=>x.marca&&x.k);saveLS(KEY+'_aj',AJ)}
+function cargarBaseDEA(){return DEA_P=DEA_P||(async()=>{try{const id=await hojaDEA(),r=await api(SH+id+'/values/'+encodeURIComponent('A2:G'));
+  AJ.deaBase=(r.values||[]).map(x=>({marca:String(x[0]||'').trim(),modelo:String(x[1]||'').trim(),k:plantDEA(String(x[2]||'')),e:[x[3],x[4],x[5]].map(v=>num(String(v??'')))})).filter(x=>x.marca&&x.k);saveLS(KEY+'_aj',AJ)}
  catch(e){DEA_P=null;if(e instanceof AuthError)throw e;console.warn('BASE DEA',e)}})()}
-async function agregarBaseDEA(q,k){const fila=[MAY(String(q.marca).trim()),MAY(String(q.modelo).trim()),k==='dea'?'F-13':'F-12'];
+async function agregarBaseDEA(q,k){const fila=[MAY(String(q.marca).trim()),MAY(String(q.modelo).trim()),k==='dea'?'F-13':'F-12','','','','Agregado desde la app '+hoy()+' (complete las energías)'];
  AJ.deaBase=(AJ.deaBase||[]).concat([{marca:fila[0],modelo:fila[1],k}]);saveLS(KEY+'_aj',AJ);
  try{const id=await hojaDEA();await api(SH+id+'/values/A1:append?valueInputOption=RAW',{method:'POST',body:JSON.stringify({values:[fila]})});toast('📒 Guardado en BASE DEA para los próximos equipos ✔')}
  catch(e){if(e instanceof AuthError)throw e;toast('Quedó en este aparato; no se pudo guardar en BASE DEA: '+e.message,'err')}}
@@ -1122,18 +1121,22 @@ const tokEn=(A,B)=>A.length&&A.every(a=>B.some(b=>tokIgual(a,b)||norm(a).replace
 function deaDeBase(q){const T0=tokCli(`${q.marca||''} ${q.modelo||''}`),TM=tokCli(q.modelo||'');let mejor=null,pm=-1;
  for(const r of AJ.deaBase||[]){const M=tokCli(r.marca),O=tokCli(r.modelo);if(!tokEn(M,T0))continue;if(O.length&&!tokEn(O,TM.length?TM:T0))continue;const pt=O.length*10+M.length;if(pt>pm){pm=pt;mejor=r}}
  return mejor}
-function deaSegun(q){const b=deaDeBase(q);if(b)return{k:b.k,txt:`BASE DEA: ${MAY(b.marca)}${b.modelo?' '+MAY(b.modelo):''}`};
+const txtE=e=>(e||[]).filter(x=>x!==null&&x!==undefined).join('·');
+function deaSegun(q){const b=deaDeBase(q);if(b)return{k:b.k,e:b.e,txt:`BASE DEA: ${MAY(b.marca)}${b.modelo?' '+MAY(b.modelo):''}${txtE(b.e)?' · '+txtE(b.e)+' J':''}`};
  const k=claveDEA(q),g=(AJ.deaMod||{})[k];if(g)return{k:g,txt:'elegido antes para '+MAY((q.marca+' '+q.modelo).trim())};
  const x=MAY(`${q.marca||''} ${q.modelo||''}`).replace(/\s+/g,' ');for(const[re,kk,txt]of DEA_TABLA)if(re.test(x))return{k:kk,txt};return null}
 const lecDEA=q=>PUNTOS(T(q)).some(p=>p.lec.some(l=>String(q.v?.[l.cell]??'').trim()!==''));
 const nomPlant=k=>k==='dea'?'F-13 (2 descargas)':'F-12 (3 descargas)';
-async function cambiarDEA(q,k,txt){if(q.tpl===k)return;
+// v94: pone las energías de la BASE DEA en las casillas «Energía (J)» (solo si el equipo aún no tiene lecturas)
+function ponerEnergias(q,e){if(!e||lecDEA(q))return false;const P=PUNTOS(T(q)).filter(p=>!p.prog.fijo);let c=false;
+ P.forEach((p,i)=>{const x=e[i]??e[e.length-1];if(x!==null&&x!==undefined&&String(q.v[p.prog.cell])!==String(x)){q.v[p.prog.cell]=String(x);c=true}});return c}
+async function cambiarDEA(q,k,txt,e){if(q.tpl===k){if(ponerEnergias(q,e)){(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar();const y=scrollY;render();scrollTo(0,y);toast(`⚡ ${txt}`)}return}
  if(lecDEA(q)&&!(await dialogo('¿Cambiar la plantilla del DEA?',`<p><b>${esc(MAY(q.marca+' '+q.modelo))}</b>: ${esc(txt)} → plantilla <b>${nomPlant(k)}</b>.</p><p class="small">Este equipo ya tiene lecturas en la plantilla ${q.tpl==='dea'?'F-13':'F-12'}; al cambiar se borran.</p>`,[{t:'Cambiar a '+(k==='dea'?'F-13':'F-12'),v:true,cls:'navy'},{t:'Dejar como está',v:false,cls:'ghost'}])))return;
- const t=TIPOS[k],v={};PUNTOS(t).forEach(p=>v[p.prog.cell]=String(p.prog.def??''));q.tpl=k;q.v=v;q.nr={};q.vaciosOk='';q.equipo=q.equipo||t.equipo;
+ const t=TIPOS[k],v={};PUNTOS(t).forEach(p=>v[p.prog.cell]=String(p.prog.def??''));q.tpl=k;q.v=v;q.nr={};q.vaciosOk='';q.equipo=q.equipo||t.equipo;ponerEnergias(q,e);
  (q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');q.err='';guardar();const y=scrollY;render();scrollTo(0,y);toast(`🔁 ${txt} → plantilla ${nomPlant(k)}`)}
 async function revisarDEA(q){if(!esDEA(q)||!String(q.marca||'').trim())return;
  if(conectado()&&navigator.onLine&&!DEA_P)await cargarBaseDEA().catch(()=>{});
- const r=deaSegun(q);if(r)return cambiarDEA(q,r.k,r.txt);
+ const r=deaSegun(q);if(r)return cambiarDEA(q,r.k,r.txt,r.e);
  if(!String(q.modelo||'').trim()||q.deaPreg===claveDEA(q))return;q.deaPreg=claveDEA(q);guardar();
  const bq=encodeURIComponent(`${q.marca} ${q.modelo} desfibrilador DEA energía joules adulto descargas`);
  const k=await dialogo('¿Qué plantilla usa este DEA?',`<p><b>${esc(MAY(q.marca+' '+q.modelo))}</b> no está en la lista de la app.</p><p class="small">Busque en el manual o en internet la energía en modo adulto: si es <b>150 J fija</b> → F-13; si son <b>tres descargas escalonadas</b> (p. ej. 150·150·200 o 200·300·360 J) → F-12.</p><p><a class="btn ghost block" href="https://www.google.com/search?q=${bq}" target="_blank" rel="noopener">🔎 Buscar en internet</a></p><p class="muted small">La respuesta se guarda en la hoja BASE DEA (Drive › METROLOGIA) y sirve para los próximos equipos, en todos los aparatos.</p>`,
@@ -1226,7 +1229,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v93';
+const VERSION='v94';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
