@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v102</title>
+<title>Metrología · Intelmedica v103</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -887,6 +887,30 @@ async function subcarpetaCampo(padre,nombre){const fs=await driveList(`'${dq(pad
  const f=fs.find(x=>norm(x.name)===norm(nombre));if(f)return f.id;
  return (await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,mimeType:FOLDER,parents:[padre],appProperties:MARCA_APP})})).id}
 async function quitarVaciasCampo(ids){for(const id of ids){try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,appProperties`);if(esDeApp(m))await borrarSiVacias([id])}catch(e){if(e instanceof AuthError)throw e}}}
+// v103: cambiar la carpeta del cliente en «1. DATOS EN CAMPO» (si se eligió otra por error). Se elige la carpeta correcta
+// y las copias que la app ya puso (solo las que llevan su marca) se MUEVEN ahí, conservando «fecha RD › EQUIPO».
+async function cambiarCarpetaCampo(nombreCli){
+ const raiz=await campoRaiz(),k=norm(nombreCli),viejo=AJ.campoCli[k],fs=await driveList(`'${dq(raiz)}' in parents and mimeType='${FOLDER}' and trashed=false`,'id,name,modifiedTime'),nuevo=limpiaCarpeta(clienteCorto(nombreCli));
+ const etq=f=>f.name+(fs.filter(x=>norm(x.name)===norm(f.name)).length>1?` · modif. ${String(f.modifiedTime||'').slice(0,10)}`:'');
+ let L=parecidasCarpeta(nombreCli,fs).filter(f=>!viejo||f.id!==viejo.id),destino=null;
+ for(;;){const r=await dialogo('Cambiar carpeta en «1. DATOS EN CAMPO»',`<p>Cliente: <b>${esc(MAY(nombreCli))}</b></p><p class="small">Carpeta actual: <b>${esc(viejo?.name||'—')}</b>. Elija la carpeta correcta; las copias ya hechas se mueven ahí.</p>`,
+   [...L.map(f=>({t:'📁 '+esc(etq(f)),v:f.id,cls:'navy'})),{t:'🔎 Buscar otra carpeta…',v:'?',cls:'ghost'},{t:'Crear carpeta nueva «'+esc(nuevo)+'»',v:'+',cls:'ghost'},{t:'Cancelar',v:'',cls:'ghost'}]);
+  if(!r)return;
+  if(r==='?'){const b=prompt('Escriba parte del nombre de la carpeta:','');if(b&&b.trim()){const M=fs.filter(f=>norm(f.name).includes(norm(b))||cliCoincide(b,f.name)).slice(0,8);L=M.length?M:L;if(!M.length)toast('No hay carpetas con «'+b+'»','err')}continue}
+  if(r==='+'){destino={id:(await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nuevo,mimeType:FOLDER,parents:[raiz],appProperties:MARCA_APP})})).id,name:nuevo}}
+  else{const f=fs.find(x=>x.id===r);destino={id:f.id,name:f.name}}
+  break}
+ AJ.campoCli[k]=destino;saveLS(KEY+'_aj',AJ);
+ const E=tomasHist().filter(t=>claveCli(t.st.cli?.nombre)===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
+ for(const q of E){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);if(m.trashed)continue;
+   if(!esDeApp(m)){omit++;continue}
+   const eqF=(m.parents||[])[0],eM=await api(`${DRV}/${encodeURIComponent(eqF)}?supportsAllDrives=true&fields=id,name,parents`),diaF=(eM.parents||[])[0],dM=await api(`${DRV}/${encodeURIComponent(diaF)}?supportsAllDrives=true&fields=id,name,parents`);
+   if((dM.parents||[]).includes(destino.id))continue;
+   const nDia=await subcarpetaCampo(destino.id,dM.name),nEq=await subcarpetaCampo(nDia,eM.name);
+   await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&addParents=${encodeURIComponent(nEq)}&removeParents=${encodeURIComponent(eqF)}&fields=id`,{method:'PATCH',body:'{}',headers:{'Content-Type':'application/json'}});
+   viejas.add(eqF);viejasD.add(diaF);mov++}catch(e){if(e instanceof AuthError)throw e;console.warn(e);omit++}}
+ await quitarVaciasCampo([...viejas,...viejasD]);   // primero las de equipo, luego las de fecha
+ toast(`📁 Carpeta: ${destino.name} · ${mov} copia(s) movida(s)${omit?` · ${omit} sin mover (no las hizo la app)`:''}`);render()}
 async function copiaCampo(q,fid,nombre,blob,est){
  est('Copiando a 1. DATOS EN CAMPO…');
  const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,`${hoy()} ${CAMPO_INI}`),eq=await subcarpetaCampo(dia,subCarpeta(q));
@@ -1269,7 +1293,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v102';
+const VERSION='v103';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1309,7 +1333,8 @@ const porFecha=(L,fila,extra,pie)=>{ // v67: extra(f,G) → html adicional en el
 function pieNube(f,G){const H=G.filter(q=>q.hecho&&!q.noReal);if(!H.length)return'';const n=H.filter(q=>q.campo).length,ok=n===H.length;
  return`<div class="nubeDia" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 14px;padding:9px 12px;border-radius:10px;border:1px solid ${ok?'#9fd3b0':'#f0c36d'};background:${ok?'#eaf7ee':'#fff7e0'}">
  <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:700"><input type="checkbox" disabled ${ok?'checked':''} style="width:20px;height:20px;accent-color:#2e8b57">☁️ Copiados a 1. DATOS EN CAMPO: ${n} de ${H.length}</label>
- ${ok?'':`<button class="btn sm" data-a="copiarNube" data-id="${esc(f)}">☁️ Copiar ${H.length-n} faltante${H.length-n>1?'s':''}</button>`}</div>`}
+ ${ok?'':`<button class="btn sm" data-a="copiarNube" data-id="${esc(f)}">☁️ Copiar ${H.length-n} faltante${H.length-n>1?'s':''}</button>`}
+ <span class="small" style="flex-basis:100%">📁 Carpeta: <b>${esc((AJ.campoCli||{})[norm(ST.cli.nombre)]?.name||'se elige al copiar')}</b> · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="">Cambiar</button></span></div>`}
 function vEquipos(){
  const t=T(),cuenta=k=>ST.eqs.filter(q=>grupoT(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
@@ -1478,7 +1503,8 @@ function vHistCli(){const g=gruposCli().find(x=>x.k===HCLI);if(!g){HCLI='';retur
  return topbar('Historial',g.nombre,'histVolver')+`<div class="content">
  <div class="card"><div class="card-title">🏥 ${esc(g.nombre)}</div><p class="small" style="margin-top:0">${L.length} equipo(s) en ${F.length} día(s) de toma${nubeTxt(L.map(x=>x.q))}</p>
  <button class="btn navy block" data-a="histAbrir" data-id="${esc(ult.id)}">▶ Continuar con este cliente</button>
- <p class="muted small" style="margin:6px 0 0">Abre la toma más reciente (${fFecha(ult.st.gen?.fecha)}) para agregar equipos, corregir o generar.</p></div>
+ <p class="muted small" style="margin:6px 0 0">Abre la toma más reciente (${fFecha(ult.st.gen?.fecha)}) para agregar equipos, corregir o generar.</p>
+ <p class="small" style="margin:10px 0 0">📁 Carpeta en 1. DATOS EN CAMPO: <b>${esc((AJ.campoCli||{})[norm(sinCopia(ult.st.cli?.nombre))]?.name||'se elige al copiar')}</b> · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="${esc(sinCopia(ult.st.cli?.nombre))}">Cambiar</button></p></div>
  <div class="card"><div class="card-title">📋 Equipos por fecha de toma</div>
  ${F.map(f=>{const G=L.filter(x=>fEqH(x.q,x.t.st)===f);return`<div class="bloqF">📅 Tomados el ${esc(f||'—')} · ${G.length} equipo${G.length>1?'s':''}</div>`+G.map(fila).join('')}).join('')}</div>
  <div class="card"><div class="card-title">🗂 Tomas guardadas (${g.tomas.length})</div>${g.tomas.slice().sort((a,b)=>b.ts-a.ts).map(t=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">Recepción ${fFecha(t.st.gen?.fecha)}${t.actual?' <span class="chip warn">Abierta</span>':''}</div><div class="s">${(t.st.eqs||[]).length} equipo(s)</div></div>
@@ -1627,6 +1653,7 @@ const ACT={
   if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
   let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
  regenDia:f=>ACT.regenTodos(f),
+ cambiarNube:n=>run(async()=>{if(!conectado()){irALogin();return}await cambiarCarpetaCampo(n||ST.cli.nombre)}),   // v103
  copiarNube:f=>run(async()=>{if(!conectado()){irALogin();return}const L=ST.eqs.filter(q=>q.hecho&&!q.noReal&&!q.campo&&fechaEq(q)===f);let n=0,err='';   // v96
   for(const q of L){const id=(/\/d\/([^/?#]+)/.exec(q.hecho)||[])[1];if(!id)continue;try{await copiaCampo(q,id,q.archivo||(cert(q)+' '+q.equipo+'.xlsx'),null,m=>toast(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;err=e.message;q.errCampo=e.message}}
   guardar();render();toast(err?`☁️ ${n} de ${L.length} copiados · error: ${err}`:`☁️ ${n} certificado(s) copiados a 1. DATOS EN CAMPO ✔`,err?'err':'')}),
