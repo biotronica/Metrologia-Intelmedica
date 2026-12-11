@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v89</title>
+<title>Metrología · Intelmedica v90</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1074,7 +1074,40 @@ async function leerEtiqueta(file){
  if(v==='otra'){const f=$('#ocrFile');if(f){f.value='';f.click()}return}
  if(v!=='ok')return;
  let n=0;for(const k of['marca','modelo','serie']){const x=MAY(String(sel[k]||'').trim());if(x&&x!==q[k]){q[k]=x;n++}}
- guardar();render();toast(n?`Etiqueta: ${n} dato(s) puestos ✔`:'Sin cambios')}
+ guardar();render();toast(n?`Etiqueta: ${n} dato(s) puestos ✔`:'Sin cambios');if(n&&esDEA(q))setTimeout(()=>revisarDEA(q).catch(()=>{}),400)}   // v90
+
+/* ============ v90: DEA → plantilla según marca y modelo ============ */
+// 150 J fija → F-13 («dea», 2 descargas de 150 J). Tres descargas escalonadas → F-12 («deam», 200·300·360 J en la plantilla).
+// Tabla con la configuración de FÁBRICA de cada fabricante (un equipo se puede reprogramar: la plantilla se puede cambiar a mano).
+// Modelos que no están: se pregunta una vez (con enlace para buscar en internet) y se recuerda en AJ.deaMod.
+const DEA_TABLA=[
+ [/PHILIPS|HEART ?START|\bFRX\b|\bHS1\b|ONSITE|ON SITE|\bFR[23]\b/,'dea','Philips HeartStart · 150 J fija'],
+ [/DEFIBTECH|LIFELINE/,'dea','Defibtech Lifeline · 150 J fija'],
+ [/CU MEDICAL|I-?PAD|\bSP1\b|NF ?1200/,'dea','CU Medical i-PAD · 150 J'],
+ [/HEART ?SINE|SAMARITAN|\bPAD ?[345][05]0P\b/,'deam','HeartSine samaritan · 150·150·200 J'],
+ [/ZOLL|AED ?PLUS|AED ?3\b|AED ?PRO/,'deam','Zoll · 120·150·200 J'],
+ [/CARDIAC SCIENCE|POWERHEART|\bG[35]\b/,'deam','Cardiac Science Powerheart · escalonada'],
+ [/PHYSIO|STRYKER|LIFE ?PAK|\bCR ?(PLUS|2)\b/,'deam','LIFEPAK · 200·300·360 J'],
+ [/MINDRAY|BENE ?HEART/,'deam','Mindray BeneHeart · 200·300·360 J'],
+ [/NIHON|KOHDEN|CARDIOLIFE|AED-?[23]1[05]0/,'deam','Nihon Kohden Cardiolife · 150·200·200 J'],
+ [/PRIMEDIC|METRAX|HEART ?SAVE/,'deam','Primedic HeartSave · 200·300·360 J']];
+const esDEA=q=>q&&(q.tpl==='dea'||q.tpl==='deam');
+const claveDEA=q=>norm(q.marca||'')+'|'+norm(q.modelo||'');
+function deaSegun(q){const k=claveDEA(q),g=(AJ.deaMod||{})[k];if(g)return{k:g,txt:'elegido antes para '+MAY((q.marca+' '+q.modelo).trim())};
+ const x=MAY(`${q.marca||''} ${q.modelo||''}`).replace(/\s+/g,' ');for(const[re,kk,txt]of DEA_TABLA)if(re.test(x))return{k:kk,txt};return null}
+const lecDEA=q=>PUNTOS(T(q)).some(p=>p.lec.some(l=>String(q.v?.[l.cell]??'').trim()!==''));
+const nomPlant=k=>k==='dea'?'F-13 (150 J, 2 descargas)':'F-12 (3 descargas 200·300·360 J)';
+async function cambiarDEA(q,k,txt){if(q.tpl===k)return;
+ if(lecDEA(q)&&!(await dialogo('¿Cambiar la plantilla del DEA?',`<p><b>${esc(MAY(q.marca+' '+q.modelo))}</b>: ${esc(txt)} → plantilla <b>${nomPlant(k)}</b>.</p><p class="small">Este equipo ya tiene lecturas en la plantilla ${q.tpl==='dea'?'F-13':'F-12'}; al cambiar se borran.</p>`,[{t:'Cambiar a '+(k==='dea'?'F-13':'F-12'),v:true,cls:'navy'},{t:'Dejar como está',v:false,cls:'ghost'}])))return;
+ const t=TIPOS[k],v={};PUNTOS(t).forEach(p=>v[p.prog.cell]=String(p.prog.def??''));q.tpl=k;q.v=v;q.nr={};q.vaciosOk='';q.equipo=q.equipo||t.equipo;
+ (q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');q.err='';guardar();const y=scrollY;render();scrollTo(0,y);toast(`🔁 ${txt} → plantilla ${nomPlant(k)}`)}
+async function revisarDEA(q){if(!esDEA(q)||!String(q.marca||'').trim())return;
+ const r=deaSegun(q);if(r)return cambiarDEA(q,r.k,r.txt);
+ if(!String(q.modelo||'').trim()||q.deaPreg===claveDEA(q))return;q.deaPreg=claveDEA(q);guardar();
+ const bq=encodeURIComponent(`${q.marca} ${q.modelo} desfibrilador DEA energía joules adulto descargas`);
+ const k=await dialogo('¿Qué plantilla usa este DEA?',`<p><b>${esc(MAY(q.marca+' '+q.modelo))}</b> no está en la lista de la app.</p><p class="small">Busque en el manual o en internet la energía en modo adulto: si es <b>150 J fija</b> → F-13; si son <b>tres descargas escalonadas</b> (p. ej. 150·150·200 o 200·300·360 J) → F-12.</p><p><a class="btn ghost block" href="https://www.google.com/search?q=${bq}" target="_blank" rel="noopener">🔎 Buscar en internet</a></p><p class="muted small">La respuesta se recuerda para esta marca y modelo.</p>`,
+  [{t:'150 J fija → F-13',v:'dea',cls:'navy'},{t:'Tres descargas → F-12',v:'deam',cls:'navy'},{t:'Decidir después',v:'',cls:'ghost'}]);
+ if(!k)return;AJ.deaMod=AJ.deaMod||{};AJ.deaMod[claveDEA(q)]=k;saveLS(KEY+'_aj',AJ);return cambiarDEA(q,k,'elegido por usted')}
 
 /* ============ v72: sincronización automática de las tomas entre aparatos (celular ↔ PC) por Drive ============
    Cada toma (la actual y las del Historial) se guarda como un archivo JSON en
@@ -1162,7 +1195,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v89';
+const VERSION='v90';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1548,6 +1581,7 @@ document.addEventListener('change',ev=>{
  if(ev.target.id==='ocrFile'){const f=ev.target.files&&ev.target.files[0];if(f)leerEtiqueta(f);return} // v71
  const el=ev.target,d=el.dataset;
  if(d.q&&el.tagName==='SELECT'){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q[d.q]=el.value;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');migrarMPa(q);guardar();render()}return}
+ if(d.q&&el.tagName==='INPUT'&&(d.q==='marca'||d.q==='modelo')){const q=ST.eqs.find(x=>x.id===ST.editando);if(esDEA(q)){revisarDEA(q).catch(e=>console.warn(e));return}}   // v90
  if(d.q&&el.tagName==='INPUT'){const q=ST.eqs.find(x=>x.id===ST.editando),x=q&&(A(q).extra||[]).find(e=>e.k===d.q);if(x&&x.nom){guardar();const y=scrollY;render();scrollTo(0,y)}return}   // v56: potencia máxima → nominales
  if(d.conf){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q.confFuera=el.checked?firmaFuera(q):'';(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}return}
  if(d.g==='gen'&&el.tagName==='SELECT'){ST.gen[d.k]=el.value;guardar();return}
