@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v101</title>
+<title>Metrología · Intelmedica v102</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1269,7 +1269,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v101';
+const VERSION='v102';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1457,7 +1457,9 @@ function unirCopias(){let n=0;
 function gruposCli(){const G=new Map();
  for(const t of tomasHist()){const k=claveCli(t.st.cli?.nombre)||'(sin cliente)';const g=G.get(k)||{k,nombre:'',tomas:[],ts:0};
   g.tomas.push(t);if(t.ts>=g.ts){g.ts=t.ts;g.nombre=MAY(sinCopia(t.st.cli?.nombre))||'SIN CLIENTE'}G.set(k,g)}
- return [...G.values()].sort((a,b)=>b.ts-a.ts)}
+ // v102: el cliente con la toma (fecha de calibración) más reciente arriba; luego en orden descendente de su última fecha
+ G.forEach(g=>{g.ult=g.tomas.flatMap(t=>(t.st.eqs||[]).map(q=>fEqH(q,t.st)).concat(t.st.gen?.fecha||'')).filter(Boolean).sort().pop()||''});
+ return [...G.values()].sort((a,b)=>b.ult.localeCompare(a.ult)||b.ts-a.ts)}
 const eqsGrupo=g=>g.tomas.flatMap(t=>(t.st.eqs||[]).map(q=>({q,t})));
 const fEqH=(q,S)=>fechaEqDe(q,S)||S.gen?.fecha||'';
 const nubeTxt=E=>{const H=E.filter(q=>q.hecho&&!q.noReal);return H.length?` · <b style="color:${H.every(q=>q.campo)?'#2e8b57':'#b07a00'}">${H.every(q=>q.campo)?'☑ ☁️ en DATOS EN CAMPO':`☐ ☁️ ${H.filter(q=>q.campo).length} de ${H.length} en DATOS EN CAMPO`}</b>`:''};
