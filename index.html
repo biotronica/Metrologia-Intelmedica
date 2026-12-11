@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v91</title>
+<title>Metrología · Intelmedica v92</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -256,9 +256,9 @@ const TIPOS={
  tens:{archivo:'tens',tipo:'Electroestimulador / TENS',equipo:'ELECTROESTIMULADOR',check:'prog',secciones:[
   secC('Canal 1 · frecuencia (Hz)',M4,[2,20,60,100,150].map((n,i)=>pto('t1f'+n,String(n),n,hFila(CDEF,139+i)))),
   secC('Canal 2 · frecuencia (Hz)',M4,[2,20,60,100,150].map((n,i)=>pto('t2f'+n,String(n),n,hFila(CDEF,146+i))),{cond:canal2})]},
- deam:{archivo:'deam',tipo:'DEA adulto Mindray',equipo:'DESFIBRILADOR EXTERNO AUTOMATICO',marca:'MINDRAY',modelo:'BENEHEART D1',check:'prog',secciones:[[200,'B','C','D'],[300,'E','F','G'],[360,'H','I','J']].map(([e,a,b,c])=>
+ deam:{archivo:'deam',oculto:true,tipo:'DEA · F-12 (3 descargas)',equipo:'DESFIBRILADOR EXTERNO AUTOMATICO',marca:'MINDRAY',modelo:'BENEHEART D1',check:'prog',secciones:[[200,'B','C','D'],[300,'E','F','G'],[360,'H','I','J']].map(([e,a,b,c])=>
   secC(`Fibrilación ventricular · ${e} J`,['M1'],[pto('am'+e+'e','Energía (J)',e,[a+144]),pto('am'+e+'v','Vp (V)',null,[b+144]),pto('am'+e+'i','Ip (A)',null,[c+144])]))},
- dea:{archivo:'dea',tipo:'DEA adulto',equipo:'DESFIBRILADOR EXTERNO AUTOMÁTICO',check:'prog',secciones:[['1','B','C','D'],['2','E','F','G']].map(([n,a,b,c])=>
+ dea:{archivo:'dea',tipo:'DEA',sub:'F-12 o F-13 según marca y modelo',equipo:'DESFIBRILADOR EXTERNO AUTOMÁTICO',check:'prog',secciones:[['1','B','C','D'],['2','E','F','G']].map(([n,a,b,c])=>
   secC(`Fibrilación ventricular · descarga ${n} (150 J)`,['M1'],[pto('ad'+n+'e','Energía (J)',150,[a+137]),pto('ad'+n+'v','Vp (V)',null,[b+137]),pto('ad'+n+'i','Ip (A)',null,[c+137])]))},
  eco:{archivo:'eco',tipo:'Ecógrafo',equipo:'ECÓGRAFO',check:'prog',minLec:2,hojas:hojasEco,valida:q=>hojasEco(q).length?[]:['al menos un transductor (Sí)'],secciones:ecoSecs()},
  esfi:{archivo:'esfi',tipo:'Esfigmomanómetro',equipo:'ESFIGMOMANOMETRO',certHoja:'CERTIFICADO ESFIGMOMANOMETRO',check:'prog',secciones:[{titulo:'Error de indicación (mmHg)',render:'rows',hdr:['Punto','Ref. (mmHg)'],cols:['1ª ↑','1ª ↓','2ª ↑','2ª ↓'],
@@ -278,7 +278,8 @@ const TIPOS={
   secC(`NIBP y frecuencia cardiaca · punto ${i+1}`,M4,[pto(`ts${i}`,'Sist. (mmHg)',a,vCol('B',f,4)),pto(`td${i}`,'Diast. (mmHg)',b,vCol('C',f,4)),pto(`tf${i}`,'FC (lpm)',c,vCol('D',f,4))]))}
 };
 // v85: los tipos de equipo se muestran en orden alfabético (español, sin importar tildes)
-const TIPOS_AZ=()=>Object.entries(TIPOS).sort((a,b)=>a[1].tipo.localeCompare(b[1].tipo,'es',{sensitivity:'base'}));
+const grupoT=k=>k==='deam'?'dea':k;   // v92: los DEA (F-12 y F-13) son un solo tipo en la lista
+const TIPOS_AZ=()=>Object.entries(TIPOS).filter(([k,t])=>!t.oculto).sort((a,b)=>a[1].tipo.localeCompare(b[1].tipo,'es',{sensitivity:'base'}));
 const LUGARES=['En Sitio','Laboratorio de Metrología de INTELMEDICA CORP'];
 const METROLOGOS=['JHON STIVEN DELGADO','JEISSON G. PORTILLA'];
 const MIME_XLSX='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',FOLDER='application/vnd.google-apps.folder',GSHEET='application/vnd.google-apps.spreadsheet';
@@ -1223,7 +1224,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v91';
+const VERSION='v92';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1241,7 +1242,7 @@ function vCliente(){
  return topbar('Metrología Intelmedica','Paso 1 de 3 · Cliente y calibración')+`<div class="content">
  ${conectado()?'':`<div class="card hero"><img src="icon-192.png" alt=""><h2 style="margin:12px 0 6px">Toma de datos de calibración</h2><p class="muted small">Conéctese con la cuenta de Google de INTELMEDICA para usar la plantilla oficial y guardar en Drive. Puede llenar los datos sin conexión y generar después.</p><button class="btn navy" data-a="conectar">Conectar con Google</button></div>`}
  ${ST.volver&&HIST.some(h=>h.id===ST.volver.id)&&!ST.cli.nombre.trim()&&!ST.eqs.length?`<div class="card" style="border-left:4px solid var(--teal)"><div class="card-title">Toma de datos anterior</div><p class="small" style="margin-top:0">La toma de <b>${esc(ST.volver.cli||'el cliente anterior')}</b> quedó guardada en el 📋 Historial.</p><button class="btn navy block" data-a="volverToma">↩ Volver a ${esc(ST.volver.cli||'la toma anterior')}</button></div>`:''}
- <div class="card"><div class="card-title">¿Qué equipo va a calibrar?</div><div class="tipos">${TIPOS_AZ().map(([k,t])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(t.tipo)}</b><span>${esc(ARCHIVOS[t.archivo].nombre.replace(/ PLANTILLA.*$/,''))}</span></button>`).join('')}</div>
+ <div class="card"><div class="card-title">¿Qué equipo va a calibrar?</div><div class="tipos">${TIPOS_AZ().map(([k,t])=>`<button class="tipo ${grupoT(ST.tpl)===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(t.tipo)}</b><span>${esc(t.sub||ARCHIVOS[t.archivo].nombre.replace(/ PLANTILLA.*$/,''))}</span></button>`).join('')}</div>
  ${ST.tpl?`<p class="muted small" style="margin:8px 0 0">Plantilla: ${esc(A().nombre.replace(/\.xlsx$/,''))}</p>`:''}</div>
  <div class="card"><div class="card-title">Datos del cliente</div>
  ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist><div id="avisoCli">${htmlAvisoCli(K.nombre)}</div>
@@ -1260,12 +1261,12 @@ const porFecha=(L,fila,extra)=>{ // v67: extra(f,G) → html adicional en el enc
  const F=[...new Set(L.map(fechaEq))].sort();if(F.length<2)return L.map(fila).join('');
  return F.map(f=>{const G=L.filter(q=>fechaEq(q)===f),pend=G.filter(q=>!q.hecho&&!q.noReal).length;return`<div class="bloqF">📅 Tomados el ${esc(f)} · ${G.length} equipo${G.length>1?'s':''}${pend?` <span class="muted">(${pend} por generar)</span>`:''}${extra?extra(f,G):''}</div>`+G.map(fila).join('')}).join('')};
 function vEquipos(){
- const t=T(),cuenta=k=>ST.eqs.filter(q=>(q.tpl||ST.tpl)===k).length;
+ const t=T(),cuenta=k=>ST.eqs.filter(q=>grupoT(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
  <div class="card"><div class="card-title">Equipos tomados (${ST.eqs.length})${(n=>n?` · ${n} no realizado${n>1?'s':''}`:'')(ST.eqs.filter(q=>q.noReal).length)}</div>
  ${porFecha(ST.eqs,q=>{const i=ST.eqs.indexOf(q);return`<div class="eq" data-a="editar" data-id="${q.id}"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span>`:''}${i+1}. ${esc(q.equipo)} ${q.marca?'· '+esc(q.marca):''}</div><div class="s"><b>${esc(T(q).tipo)}</b> · Serie ${esc(q.serie||'—')}${q.activo?' · '+esc(q.activo):''}${q.ubicacion?' · '+esc(q.ubicacion):''}</div>${q.noReal?`<div class="s" style="color:#8a4b00">🚫 ${esc(q.obsNR||'Sin observación')}</div>`:''}</div>${chip(q)}</div>`},f=>`<button class="btn sm rgDia" data-a="fechaDia" data-id="${esc(f)}">📅 Cambiar fecha</button>`)||'<div class="empty">Aún no hay equipos. Elija el tipo y pulse “+ Agregar”.</div>'}</div>
  <div class="card"><div class="card-title">Agregar equipo</div>
- <div class="tipos">${TIPOS_AZ().map(([k,x])=>`<button class="tipo ${ST.tpl===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
+ <div class="tipos">${TIPOS_AZ().map(([k,x])=>`<button class="tipo ${grupoT(ST.tpl)===k?'on':''}" data-a="tipo" data-id="${k}"><b>${esc(x.tipo)}</b><span class="small muted">${cuenta(k)?cuenta(k)+' tomado(s)':x.sub?'F-12 / F-13':ARCHIVOS[x.archivo].nombre.split(' ')[0]}</span></button>`).join('')}</div>
  <p class="muted small" style="margin:8px 0">Cambiar de tipo no borra los equipos ya tomados.</p>
  <button class="btn block" data-a="agregar">+ Agregar ${esc(t.tipo.toLowerCase())}</button></div></div>
  <div class="bottom"><div class="in"><button class="btn ghost" data-a="atrasCliente">‹ Cliente</button><button class="btn navy" data-a="paso" data-id="generar" ${ST.eqs.length?'':'disabled'}>Generar →</button></div></div>`;
@@ -1313,7 +1314,7 @@ function vEditor(){
  <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
  <label class="btn ghost block" for="ocrFile" style="margin:0 0 10px;text-align:center">📷 Leer etiqueta (marca, modelo, serie)</label><input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
-  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>
+  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>${esDEA(q)?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6f7">🫀 Plantilla: <b>${q.tpl==='dea'?'F-13 · 150 J fija (2 descargas)':'F-12 · 3 descargas (200·300·360 J)'}</b><br><span class="muted">Se elige sola al escribir la marca y el modelo (BASE DEA).</span></div>`:''}
   <label>Fecha de toma (fecha de calibración del certificado)<input type="date" data-q="fToma" value="${esc(fechaEq(q))}" max="${hoy()}"></label></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
  <div class="g2">${qi('tIni','Temp. inicial (°C)','inputmode="decimal"')}${qi('tFin','Temp. final (°C)','inputmode="decimal"')}${qi('hIni','HR inicial (%)','inputmode="decimal"')}${qi('hFin','HR final (%)','inputmode="decimal"')}</div></div>
@@ -1504,7 +1505,7 @@ const ACT={
  cerrarAjustes:()=>{VISTA='';render()},
  guardarAjustes:()=>{AJ.mant=$('#ajMant').value.trim()||CONFIG.MANTENIMIENTOS;AJ.comp=$('#ajComp').value.trim()||CONFIG.COMPARTIDOS;document.querySelectorAll('[data-tplid]').forEach(i=>{AJ.tplIds[i.dataset.tplid]=i.value.trim()});saveLS(KEY+'_aj',AJ);ST.carpeta=null;guardar();VISTA='';render();toast('Ajustes guardados')},
  paso:id=>{ST.paso=id;guardar();render();if(id==='equipos')irAlUltimo();else scrollTo(0,0)},
- tipo:id=>{if(ST.tpl===id)return;ST.tpl=id;guardar();const y=scrollY;render();scrollTo(0,y)},  // el tipo elegido aplica a los equipos NUEVOS; los ya tomados conservan el suyo
+ tipo:id=>{if(grupoT(ST.tpl)===id)return;ST.tpl=id;guardar();const y=scrollY;render();scrollTo(0,y)},  // el tipo elegido aplica a los equipos NUEVOS; los ya tomados conservan el suyo
  atrasCliente:()=>ACT.paso('cliente'),atrasEquipos:()=>ACT.paso('equipos'),
  agregar:async()=>{const q=eqNuevo(ST.eqs[ST.eqs.length-1]);
   if(T(q).pregIbp){q.ibp='';const r=await dialogo('Presión invasiva (IBP)','<p>¿Este monitor tiene presión invasiva (IBP)?</p>',[{t:'No tiene',v:'NO TIENE',cls:'ghost'},{t:'Sí — canal 1',v:'CANAL 1',cls:'navy'},{t:'Sí — canales 1 y 2',v:'CANAL 1 Y 2',cls:'navy'}]);q.ibp=r||''}
