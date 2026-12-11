@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v97</title>
+<title>Metrología · Intelmedica v98</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1128,8 +1128,11 @@ async function agregarBaseDEA(q,k){const fila=[MAY(String(q.marca).trim()),MAY(S
  try{const id=await hojaDEA();await api(SH+id+'/values/A1:append?valueInputOption=RAW',{method:'POST',body:JSON.stringify({values:[fila]})});toast('📒 Guardado en BASE DEA para los próximos equipos ✔')}
  catch(e){if(e instanceof AuthError)throw e;toast('Quedó en este aparato; no se pudo guardar en BASE DEA: '+e.message,'err')}}
 const tokEn=(A,B)=>A.length&&A.every(a=>B.some(b=>tokIgual(a,b)||norm(a).replace(/[^a-z0-9]/g,'')===norm(b).replace(/[^a-z0-9]/g,'')));
-function deaDeBase(q){const T0=tokCli(`${q.marca||''} ${q.modelo||''}`),TM=tokCli(q.modelo||'');let mejor=null,pm=-1;
- for(const r of AJ.deaBase||[]){const M=tokCli(r.marca),O=tokCli(r.modelo);if(!tokEn(M,T0))continue;if(O.length&&!tokEn(O,TM.length?TM:T0))continue;const pt=O.length*10+M.length;if(pt>pm){pm=pt;mejor=r}}
+// v98: la MARCA de la base se compara con la marca escrita (se admiten abreviaturas: «DEFIB» = DEFIBTECH); en el modelo solo cuenta
+// si la palabra es IGUAL (p. ej. marca PHYSIO-CONTROL, modelo «LIFEPAK 1000»). Antes «DEFI 9» en el modelo se tomaba por DEFIBTECH.
+const tokExacto=(A,B)=>A.length&&A.every(a=>B.some(b=>norm(a).replace(/[^a-z0-9]/g,'')===norm(b).replace(/[^a-z0-9]/g,'')));
+function deaDeBase(q){const T0=tokCli(`${q.marca||''} ${q.modelo||''}`),TM=tokCli(q.modelo||''),TK=tokCli(q.marca||'');let mejor=null,pm=-1;
+ for(const r of AJ.deaBase||[]){const M=tokCli(r.marca),O=tokCli(r.modelo);if(!tokEn(M,TK)&&!tokExacto(M,T0))continue;if(O.length&&!tokEn(O,TM.length?TM:T0))continue;const pt=O.length*10+M.length;if(pt>pm){pm=pt;mejor=r}}
  return mejor}
 const txtE=e=>(e||[]).filter(x=>x!==null&&x!==undefined).join('·');
 function deaSegun(q){const b=deaDeBase(q);if(b)return{k:b.k,e:b.e,txt:`BASE DEA: ${MAY(b.marca)}${b.modelo?' '+MAY(b.modelo):''}${txtE(b.e)?' · '+txtE(b.e)+' J':''}`};
@@ -1255,7 +1258,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v97';
+const VERSION='v98';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
