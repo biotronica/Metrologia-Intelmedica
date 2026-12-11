@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v96</title>
+<title>Metrología · Intelmedica v97</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -865,17 +865,27 @@ function campoCliente(raiz){const k=norm(ST.cli.nombre);return CAMPO_PEND[k]=CAM
   if(P.length){const r=await dialogo('Carpeta en «1. DATOS EN CAMPO»',`<p>¿Alguna de estas carpetas es del cliente <b>${esc(MAY(ST.cli.nombre))}</b>?</p><p class="muted small">Ahí se guarda la copia de los Excel en la carpeta «${esc(hoy()+' '+CAMPO_INI)}».</p>`,
     [...P.map(x=>({t:'📁 '+esc(x.name),v:x.id,cls:'navy'})),{t:'No, crear carpeta nueva «'+esc(nuevo)+'»',v:'',cls:'ghost'}]);
    if(r)f=P.find(x=>x.id===r)}}
- const id=f?f.id:(await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nuevo,mimeType:FOLDER,parents:[raiz]})})).id;
+ const id=f?f.id:(await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nuevo,mimeType:FOLDER,parents:[raiz],appProperties:MARCA_APP})})).id;
  AJ.campoCli[k]={id,name:f?f.name:nuevo};saveLS(KEY+'_aj',AJ);return id}finally{delete CAMPO_PEND[k]}})()}
+// v97: en «1. DATOS EN CAMPO» la app SOLO modifica lo que ella misma creó: carpetas y copias llevan la marca appProperties
+// {creadoPor:'metrologia-app'}; antes de reemplazar, mandar a la papelera o quitar una carpeta vacía se comprueba esa marca.
+// Lo demás (carpetas de clientes existentes, archivos de otros metrólogos) nunca se toca.
+const MARCA_APP={creadoPor:'metrologia-app'};
+const esDeApp=m=>m&&m.appProperties&&m.appProperties.creadoPor==='metrologia-app';
+async function subcarpetaCampo(padre,nombre){const fs=await driveList(`'${dq(padre)}' in parents and mimeType='${FOLDER}' and trashed=false`);
+ const f=fs.find(x=>norm(x.name)===norm(nombre));if(f)return f.id;
+ return (await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,mimeType:FOLDER,parents:[padre],appProperties:MARCA_APP})})).id}
+async function quitarVaciasCampo(ids){for(const id of ids){try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,appProperties`);if(esDeApp(m))await borrarSiVacias([id])}catch(e){if(e instanceof AuthError)throw e}}}
 async function copiaCampo(q,fid,nombre,blob,est){
  est('Copiando a 1. DATOS EN CAMPO…');
- const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpeta(cli,`${hoy()} ${CAMPO_INI}`),eq=await subcarpeta(dia,subCarpeta(q));
- if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed`);
-  if(!m.trashed&&(m.parents||[]).includes(eq)){if(blob)await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
-  if(!m.trashed){await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({trashed:true}),headers:{'Content-Type':'application/json'}});
+ const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,`${hoy()} ${CAMPO_INI}`),eq=await subcarpetaCampo(dia,subCarpeta(q));
+ if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);
+  if(!esDeApp(m)&&!m.trashed){delete q.campo}   // no la creó la app: no se toca, se hace una copia nueva
+  else if(!m.trashed&&(m.parents||[]).includes(eq)){if(blob)await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
+  if(!m.trashed&&esDeApp(m)){await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({trashed:true}),headers:{'Content-Type':'application/json'}});
    const ps=m.parents||[];let abu=[];for(const p of ps){try{abu=abu.concat((await driveMeta(p)).parents||[])}catch(e){}}
-   await borrarSiVacias([...ps,...abu.filter(x=>x!==cli&&x!==dia)])}}catch(e){if(e instanceof AuthError)throw e}}
- const c=await api(`${DRV}/${encodeURIComponent(fid)}/copy?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,parents:[eq]})});
+   await quitarVaciasCampo([...ps,...abu.filter(x=>x!==cli&&x!==dia)])}}catch(e){if(e instanceof AuthError)throw e}}
+ const c=await api(`${DRV}/${encodeURIComponent(fid)}/copy?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,parents:[eq],appProperties:MARCA_APP})});
  q.campo=c.id;delete q.errCampo;guardar()}
 async function archivoDe(q){
  let a=null;try{a=await idbGet(q.id)}catch(e){}
@@ -1245,7 +1255,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v96';
+const VERSION='v97';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
