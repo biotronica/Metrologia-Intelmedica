@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v92</title>
+<title>Metrología · Intelmedica v93</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -256,10 +256,10 @@ const TIPOS={
  tens:{archivo:'tens',tipo:'Electroestimulador / TENS',equipo:'ELECTROESTIMULADOR',check:'prog',secciones:[
   secC('Canal 1 · frecuencia (Hz)',M4,[2,20,60,100,150].map((n,i)=>pto('t1f'+n,String(n),n,hFila(CDEF,139+i)))),
   secC('Canal 2 · frecuencia (Hz)',M4,[2,20,60,100,150].map((n,i)=>pto('t2f'+n,String(n),n,hFila(CDEF,146+i))),{cond:canal2})]},
- deam:{archivo:'deam',oculto:true,tipo:'DEA · F-12 (3 descargas)',equipo:'DESFIBRILADOR EXTERNO AUTOMATICO',marca:'MINDRAY',modelo:'BENEHEART D1',check:'prog',secciones:[[200,'B','C','D'],[300,'E','F','G'],[360,'H','I','J']].map(([e,a,b,c])=>
-  secC(`Fibrilación ventricular · ${e} J`,['M1'],[pto('am'+e+'e','Energía (J)',e,[a+144]),pto('am'+e+'v','Vp (V)',null,[b+144]),pto('am'+e+'i','Ip (A)',null,[c+144])]))},
- dea:{archivo:'dea',tipo:'DEA',sub:'F-12 o F-13 según marca y modelo',equipo:'DESFIBRILADOR EXTERNO AUTOMÁTICO',check:'prog',secciones:[['1','B','C','D'],['2','E','F','G']].map(([n,a,b,c])=>
-  secC(`Fibrilación ventricular · descarga ${n} (150 J)`,['M1'],[pto('ad'+n+'e','Energía (J)',150,[a+137]),pto('ad'+n+'v','Vp (V)',null,[b+137]),pto('ad'+n+'i','Ip (A)',null,[c+137])]))},
+ deam:{archivo:'deam',oculto:true,tipo:'DEA · F-12 (3 descargas)',equipo:'DESFIBRILADOR EXTERNO AUTOMATICO',marca:'MINDRAY',modelo:'BENEHEART D1',check:'prog',secciones:[[200,'B','C','D'],[300,'E','F','G'],[360,'H','I','J']].map(([e,a,b,c],i)=>   // v93: energía programada editable (B142/E142/H142)
+  secC(`Fibrilación ventricular · descarga ${i+1}`,['M1'],[pto('am'+e+'e','Energía (J)',{cell:a+142,def:e},[a+144]),pto('am'+e+'v','Vp (V)',null,[b+144]),pto('am'+e+'i','Ip (A)',null,[c+144])]))},
+ dea:{archivo:'dea',tipo:'DEA',sub:'F-12 o F-13 según marca y modelo',equipo:'DESFIBRILADOR EXTERNO AUTOMÁTICO',check:'prog',secciones:[['1','B','C','D'],['2','E','F','G']].map(([n,a,b,c])=>   // v93: energía programada editable (B135/E135)
+  secC(`Fibrilación ventricular · descarga ${n}`,['M1'],[pto('ad'+n+'e','Energía (J)',{cell:a+135,def:150},[a+137]),pto('ad'+n+'v','Vp (V)',null,[b+137]),pto('ad'+n+'i','Ip (A)',null,[c+137])]))},
  eco:{archivo:'eco',tipo:'Ecógrafo',equipo:'ECÓGRAFO',check:'prog',minLec:2,hojas:hojasEco,valida:q=>hojasEco(q).length?[]:['al menos un transductor (Sí)'],secciones:ecoSecs()},
  esfi:{archivo:'esfi',tipo:'Esfigmomanómetro',equipo:'ESFIGMOMANOMETRO',certHoja:'CERTIFICADO ESFIGMOMANOMETRO',check:'prog',secciones:[{titulo:'Error de indicación (mmHg)',render:'rows',hdr:['Punto','Ref. (mmHg)'],cols:['1ª ↑','1ª ↓','2ª ↑','2ª ↓'],
   puntos:[0,50,100,150,200,250,300].map((n,i)=>pto('ef'+n,String(i+1),n,hFila(BCDE,42+i),{cb:'CDEFG'.split('').map(c=>'CERTIFICADO ESFIGMOMANOMETRO!'+c+(72+i))}))}]},
@@ -405,6 +405,8 @@ function eqNuevo(prev){const t=T(),v={},mismo=prev&&(prev.tpl||ST.tpl)===ST.tpl;
  const q={id:uid(),fToma:fLocal(Date.now()),tpl:ST.tpl,certificado:'',acred:prev?.acred||'',equipo:t.equipo,marca:t.marca||'',modelo:t.modelo||'',serie:'',activo:'',ubicacion:prev?.ubicacion||'',tIni:'',tFin:'',hIni:'',hFin:'',   /* v63: cada equipo con sus condiciones (no se copian del anterior) */v,hecho:'',err:''};
  (A().extra||[]).forEach(x=>q[x.k]=(mismo&&prev?.[x.k])||x.def||'');if(!mismo)q.ubicacion=prev?.ubicacion||'';q.mpa=T(q)===TIPOS.mvac&&(q.unidades==='kPa'||q.unidades==='MPa');return q}
 // Borradores de la versión anterior (solo flujómetro): se pasan al formato nuevo.
+function migrarDEA(L){(L||[]).forEach(q=>{if(q.tpl!=='dea'&&q.tpl!=='deam')return;q.v=q.v||{};PUNTOS(TIPOS[q.tpl]).forEach(p=>{if(!p.prog.fijo&&(q.v[p.prog.cell]===undefined||q.v[p.prog.cell]===''))q.v[p.prog.cell]=String(p.prog.def)})})}   // v93
+migrarDEA(ST.eqs);(HIST||[]).forEach(h=>migrarDEA(h.st?.eqs));
 (function(){(ST.eqs||[]).forEach(q=>{if(!q.tpl&&ST.tpl)q.tpl=ST.tpl;if(q.noReal&&q.certificado){q.certAnt=q.certificado;q.certificado=''}})})(); // v81: libera el N.º de los no realizados
 (function migrar(){let c=false;(ST.eqs||[]).forEach(q=>{if(q.v||!q.nom)return;q.v={};['B','C','D'].forEach((col,j)=>{q.v[col+'149']=String(q.nom[j]??'');(q.lec[j]||[]).forEach((x,i)=>q.v[col+(150+i)]=x)});delete q.nom;delete q.lec;c=true});if(c&&!ST.tpl)ST.tpl='flujo'})();
 // N.º de certificado: sticker NO acreditado → número-AA (año de calibración), p. ej. 42710-26;
@@ -1124,7 +1126,7 @@ function deaSegun(q){const b=deaDeBase(q);if(b)return{k:b.k,txt:`BASE DEA: ${MAY
  const k=claveDEA(q),g=(AJ.deaMod||{})[k];if(g)return{k:g,txt:'elegido antes para '+MAY((q.marca+' '+q.modelo).trim())};
  const x=MAY(`${q.marca||''} ${q.modelo||''}`).replace(/\s+/g,' ');for(const[re,kk,txt]of DEA_TABLA)if(re.test(x))return{k:kk,txt};return null}
 const lecDEA=q=>PUNTOS(T(q)).some(p=>p.lec.some(l=>String(q.v?.[l.cell]??'').trim()!==''));
-const nomPlant=k=>k==='dea'?'F-13 (150 J, 2 descargas)':'F-12 (3 descargas 200·300·360 J)';
+const nomPlant=k=>k==='dea'?'F-13 (2 descargas)':'F-12 (3 descargas)';
 async function cambiarDEA(q,k,txt){if(q.tpl===k)return;
  if(lecDEA(q)&&!(await dialogo('¿Cambiar la plantilla del DEA?',`<p><b>${esc(MAY(q.marca+' '+q.modelo))}</b>: ${esc(txt)} → plantilla <b>${nomPlant(k)}</b>.</p><p class="small">Este equipo ya tiene lecturas en la plantilla ${q.tpl==='dea'?'F-13':'F-12'}; al cambiar se borran.</p>`,[{t:'Cambiar a '+(k==='dea'?'F-13':'F-12'),v:true,cls:'navy'},{t:'Dejar como está',v:false,cls:'ghost'}])))return;
  const t=TIPOS[k],v={};PUNTOS(t).forEach(p=>v[p.prog.cell]=String(p.prog.def??''));q.tpl=k;q.v=v;q.nr={};q.vaciosOk='';q.equipo=q.equipo||t.equipo;
@@ -1224,7 +1226,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v92';
+const VERSION='v93';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1314,7 +1316,7 @@ function vEditor(){
  <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
  <label class="btn ghost block" for="ocrFile" style="margin:0 0 10px;text-align:center">📷 Leer etiqueta (marca, modelo, serie)</label><input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
-  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>${esDEA(q)?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6f7">🫀 Plantilla: <b>${q.tpl==='dea'?'F-13 · 150 J fija (2 descargas)':'F-12 · 3 descargas (200·300·360 J)'}</b><br><span class="muted">Se elige sola al escribir la marca y el modelo (BASE DEA).</span></div>`:''}
+  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>${esDEA(q)?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6f7">🫀 Plantilla: <b>${q.tpl==='dea'?'F-13 · 150 J (2 descargas)':'F-12 · 3 descargas'}</b><br><span class="muted">Se elige sola al escribir la marca y el modelo (BASE DEA).</span></div>`:''}
   <label>Fecha de toma (fecha de calibración del certificado)<input type="date" data-q="fToma" value="${esc(fechaEq(q))}" max="${hoy()}"></label></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
  <div class="g2">${qi('tIni','Temp. inicial (°C)','inputmode="decimal"')}${qi('tFin','Temp. final (°C)','inputmode="decimal"')}${qi('hIni','HR inicial (%)','inputmode="decimal"')}${qi('hFin','HR final (%)','inputmode="decimal"')}</div></div>
@@ -1498,7 +1500,7 @@ const ACT={
  buscAbrir:v=>{const[fid,c]=String(v).split('|');const h=tomaLocal(fid,c);if(h)return ACT.histAbrir(h.id);return ACT.drvAbrir(fid)},   // v89
  histAbrir:id=>{const h=HIST.find(x=>x.id===id);if(!h)return;
   if(ST.histId!==id&&ST.eqs.length)archivar();   // la toma actual no se pierde: queda en el historial
-  ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.eqs.forEach(migrarMPa);ST.histId=id;ST.paso='generar';ST.editando='';ST.marcarVacios='';
+  ST=Object.assign(estadoNuevo(),JSON.parse(JSON.stringify(h.st)));ST.eqs.forEach(migrarMPa);migrarDEA(ST.eqs);ST.histId=id;ST.paso='generar';ST.editando='';ST.marcarVacios='';
   VISTA='';guardar();render();scrollTo(0,0);toast('Toma de datos abierta: puede corregir y volver a generar')},
  histBorrar:id=>{const h=HIST.find(x=>x.id===id);if(!h||!confirm(`¿Borrar del historial la toma de datos de ${MAY(h.st.cli?.nombre)||'SIN CLIENTE'}? Los Excel ya generados en Drive no se borran.`))return;
   HIST=HIST.filter(x=>x.id!==id);guardarHist();borrarSync(id);if(ST.histId===id){delete ST.histId;guardar()}render()},
