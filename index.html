@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v98</title>
+<title>Metrología · Intelmedica v99</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -128,6 +128,9 @@ const ARCHIVOS={
  // «carpeta»: si en Drive hay varias copias con el mismo nombre, se usa la de esa carpeta.
  pulsi:{fCert:'B9',nombre:"F-38-P-SC02 PLANTILLA PULSIOXIMETRO V4.xlsx",busca:"PLANTILLA PULSIOXIMETRO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PULSIOXIMETRO",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B96',recepcion:'B117',fecha:'F117',certificado:'J117',tIni:'B121',tFin:'E121',hIni:'B123',hFin:'E123',equipo:'B127',serie:'G127',marca:'B129',activo:'G129',modelo:'B131',ubicacion:'G131'}},
+ nevera:{nombre:"F-52-P-SC02 PLANTILLA INCUBADORA Y NEVERA V2.xlsx",busca:"PLANTILLA INCUBADORA Y NEVERA",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"NEVERA",lab:"Laboratorio de Metrología de INTELMEDICA",   // v99
+  celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'G34',metrologo:'B94',recepcion:'B117',fecha:'F117',certificado:'I117',tIni:'B121',tFin:'E121',hIni:'B123',hFin:'E123',equipo:'B127',serie:'F127',marca:'B129',activo:'F129',modelo:'B131',ubicacion:'F131'},
+  extra:[{k:'set',l:'Temperatura programada SET (°C) *',cell:'E140',num:true}]},
  doppler:{fCert:'C9',nombre:"F-15-P-SC02 PLANTILLA DOPPLER V4.xlsx",busca:"PLANTILLA DOPPLER",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"DOPPLER",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
   celdas:{nombre:'B15',contacto:'G15',direccion:'B17',telefono:'G17',lugar:'H35',metrologo:'B93',recepcion:'B113',fecha:'G113',certificado:'J113',tIni:'B117',tFin:'E117',hIni:'B119',hFin:'E119',equipo:'B123',serie:'G123',marca:'B125',activo:'G125',modelo:'B127',ubicacion:'G127'}}, // v84
  nebu:{nombre:"F-36-P-SC02 PLANTILLA NEBULIZADOR V3.xlsx",busca:"PLANTILLA NEBULIZADOR",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PLANTILLA",lab:"Laboratorio de Metrología de\nINTELMEDICA CORP ",
@@ -271,6 +274,9 @@ const TIPOS={
   secC('Frecuencia cardiaca (lpm)',M4,[40,60,130].map((n,i)=>pto('pfc'+n,String(n),n,vCol('BCD'[i],139,4)))),
   secC('Saturación SpO2 (%)',M4,[85,90,95,99].map((n,i)=>pto('psp'+n,String(n),n,vCol('GHIJ'[i],139,4))))]},
  // v84: Doppler fetal F-15 V4 — frecuencia cardiaca fetal 60…210 bpm, M1–M4 en C, D, F y G de las filas 133–138
+ nevera:{archivo:'nevera',tipo:'Nevera / Incubadora de laboratorio',equipo:'NEVERA',   // v99: F-52 · 10 mediciones equipo (B) y patrón (D)
+  equipos:['NEVERA','NEVERA PORTÁTIL','INCUBADORA','BAÑO SEROLÓGICO','DISPENSADOR DE PARAFINA','BAÑO PARA FLOTACIÓN DE TEJIDOS','CONGELADOR DE PLASMA','CRIÓSTATO','HORNO DESPARAFINADOR'],
+  check:'prog',secciones:[secC('Temperatura (°C) · 10 mediciones',Array.from({length:10},(_,i)=>'M'+(i+1)),[pto('nve','Equipo bajo prueba',null,vCol('B',140,10)),pto('nvp','Patrón',null,vCol('D',140,10))],{orden:'fila',sinNom:true})]},
  doppler:{archivo:'doppler',tipo:'Doppler fetal',equipo:'DOPPLER FETAL',check:'prog',secciones:[
   secC('Frecuencia cardiaca fetal (bpm) · 60 a 120',M4,[60,90,120].map((n,i)=>pto('dfc'+n,String(n),n,hFila(['C','D','F','G'],133+i)))),
   secC('Frecuencia cardiaca fetal (bpm) · 150 a 210',M4,[150,180,210].map((n,i)=>pto('dfc'+n,String(n),n,hFila(['C','D','F','G'],136+i))))]},
@@ -1258,7 +1264,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v98';
+const VERSION='v99';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1353,7 +1359,7 @@ function vEditor(){
  <div class="small" style="font-weight:600;margin-bottom:6px">Sticker *</div><div class="tipos" style="margin-bottom:12px">${[['si','Acreditado','Solo el número · 42710'],['no','No acreditado','Número-AA · 42710-'+aa(q)]].map(([k,t,d])=>`<button type="button" class="tipo ${q.acred===k?'on':''}" data-a="acred" data-id="${k}"><b>${t}</b><span class="small muted">${d}</span></button>`).join('')}</div>
  ${qi('certificado','N.º de certificado *'+(q.acred==='no'?' (el -AA del año se agrega solo)':''),`inputmode="numeric" placeholder="Ej. 42710" class="${certMal(q)?'certbad':''}"`)}<div class="small" id="certPrev" style="margin:-6px 0 12px">${certPrev(q)}</div>
  <label class="btn ghost block" for="ocrFile" style="margin:0 0 10px;text-align:center">📷 Leer etiqueta (marca, modelo, serie)</label><input type="file" id="ocrFile" accept="image/*" capture="environment" style="display:none">
-  <div class="g2">${qi('equipo','Equipo')}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>${esDEA(q)?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6f7">🫀 Plantilla: <b>${q.tpl==='dea'?'F-13 · 150 J (2 descargas)':'F-12 · 3 descargas'}</b><br><span class="muted">Se elige sola al escribir la marca y el modelo (BASE DEA).</span></div>`:''}
+  <div class="g2">${qi('equipo','Equipo',T(q).equipos?'list="dlEqT" autocomplete="off"':'')}${T(q).equipos?`<datalist id="dlEqT">${T(q).equipos.map(e=>`<option value="${esc(e)}">`).join('')}</datalist>`:''}${qi('marca','Fabricante / marca')}${qi('modelo','Modelo')}${qi('serie','Serie * (NI si no tiene)')}${qi('activo','N.º interno / activo','placeholder="NI"')}${qi('ubicacion','Ubicación')}</div>${esDEA(q)?`<div class="small" style="margin:-4px 0 10px;padding:8px 10px;border-radius:8px;background:#eef6f7">🫀 Plantilla: <b>${q.tpl==='dea'?'F-13 · 150 J (2 descargas)':'F-12 · 3 descargas'}</b><br><span class="muted">Se elige sola al escribir la marca y el modelo (BASE DEA).</span></div>`:''}
   <label>Fecha de toma (fecha de calibración del certificado)<input type="date" data-q="fToma" value="${esc(fechaEq(q))}" max="${hoy()}"></label></div>
  <div class="card"><div class="card-title">Condiciones ambientales</div>
  <div class="g2">${qi('tIni','Temp. inicial (°C)','inputmode="decimal"')}${qi('tFin','Temp. final (°C)','inputmode="decimal"')}${qi('hIni','HR inicial (%)','inputmode="decimal"')}${qi('hFin','HR final (%)','inputmode="decimal"')}</div></div>

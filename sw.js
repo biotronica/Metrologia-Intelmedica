@@ -1,6 +1,6 @@
 // METROLOGÍA INTELMEDICA — service worker
 // Este archivo va SOLO en github.com/biotronica/Metrologia-Intelmedica
-const CACHE='metrologia-intelmedica-v98';
+const CACHE='metrologia-intelmedica-v99';
 // v71: el lector de etiquetas (Tesseract, cdn.jsdelivr.net) se guarda aparte para usarlo sin internet después de la primera vez
 const OCR='metrologia-ocr-tesseract-5';
 const ASSETS=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
