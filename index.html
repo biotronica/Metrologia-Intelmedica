@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v94</title>
+<title>Metrología · Intelmedica v95</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1217,8 +1217,24 @@ setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}ca
 let AUD=null;
 function audio(){try{AUD=AUD||new (window.AudioContext||window.webkitAudioContext)();if(AUD.state==='suspended')AUD.resume();return AUD}catch(e){return null}}
 ['touchstart','keydown','pointerdown'].forEach(t=>document.addEventListener(t,()=>{audio()},{passive:true,capture:true})); // el sonido se habilita con el primer toque
-function pitido(){const c=audio();if(!c)return;const t=c.currentTime;[[0,880],[0.18,660]].forEach(([d,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;
+// v95: en el iPhone el sonido no salía: (1) el audio de la web solo arranca si se "desbloquea" con un toque, y el aviso
+// sale 1 s después (fuera del toque); (2) el interruptor de silencio apaga el Web Audio. Ahora: el pitido es un WAV en un
+// <audio> (suena aunque el iPhone esté en silencio, como un video), se desbloquea en el primer toque o tecla, y
+// navigator.audioSession='playback' donde exista. Si falla, queda el Web Audio de antes.
+function wavPitido(){const sr=22050,seg=[[880,.14],[0,.04],[660,.14]],n=seg.reduce((a,[,d])=>a+Math.round(sr*d),0),b=new ArrayBuffer(44+n*2),v=new DataView(b);
+ const W=(o,t)=>[...t].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));W(0,'RIFF');v.setUint32(4,36+n*2,true);W(8,'WAVE');W(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);W(36,'data');v.setUint32(40,n*2,true);let k=0;
+ for(const[f,d]of seg){const m=Math.round(sr*d);for(let i=0;i<m;i++){const env=Math.min(1,i/200,(m-i)/200),x=f?(Math.sin(2*Math.PI*f*i/sr)>0?1:-1)*0.5*env:0;v.setInt16(44+2*k++,x*32767,true)}}
+ return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
+let BEEP=null,BEEP_OK=false;
+function desbloquearAudio(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+ try{audio()}catch(e){}
+ if(BEEP_OK)return;try{BEEP=BEEP||new Audio(wavPitido());BEEP.preload='auto';BEEP.muted=true;const p=BEEP.play();
+  if(p&&p.then)p.then(()=>{BEEP.pause();BEEP.currentTime=0;BEEP.muted=false;BEEP_OK=true}).catch(()=>{BEEP.muted=false});else{BEEP.pause();BEEP.muted=false;BEEP_OK=true}}catch(e){}}
+['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,desbloquearAudio,{capture:true,passive:true}));
+function pitidoWA(){const c=audio();if(!c)return;const t=c.currentTime;[[0,880],[0.18,660]].forEach(([d,f])=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;
  g.gain.setValueAtTime(0.0001,t+d);g.gain.exponentialRampToValueAtTime(0.25,t+d+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+d+0.14);o.connect(g).connect(c.destination);o.start(t+d);o.stop(t+d+0.16)})}
+function pitido(){try{if(BEEP){BEEP.muted=false;BEEP.currentTime=0;const p=BEEP.play();if(p&&p.catch)p.catch(()=>pitidoWA());return}}catch(e){}pitidoWA()}
 const esRojo=el=>el.classList.contains('dig')||(el.classList.contains('bad')&&!el.classList.contains('real'));
 function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))return;
  if(!esRojo(el)){delete el.dataset.avisado;return}
@@ -1229,7 +1245,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v94';
+const VERSION='v95';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
