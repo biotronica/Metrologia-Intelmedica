@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v106</title>
+<title>Metrología · Intelmedica v107</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -57,7 +57,7 @@ input:focus,select:focus{outline:2px solid var(--teal);border-color:var(--teal)}
 .cert.certbad{background:var(--danger)}input.certbad{background:#fde4e6;border-color:var(--danger);color:var(--danger);font-weight:800}
 .cert{display:inline-block;background:var(--navy);color:#fff;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:700;margin-right:6px}
 .lec{display:grid;grid-template-columns:56px repeat(3,1fr);gap:6px;align-items:center}
-.lec input{margin:0;text-align:center;padding:10px 4px}.lec b{font-size:13px;color:var(--muted)}.lec .h{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600}
+.lec input{margin:0;text-align:center;padding:10px 4px}.lec input.pat{background:#e6f0fb;border-color:#b5cfea}.lec b{font-size:13px;color:var(--muted)}.lec .h{font-size:11.5px;color:var(--muted);text-align:center;font-weight:600}
 .lec5{gap:4px}.lec5 input{font-size:14px;padding:10px 1px;letter-spacing:-.3px}
 .lec input.bad{background:#fde4e6;border-color:var(--danger);color:var(--danger);font-weight:800;outline-color:var(--danger)}
 .trabajando{background:#f59e0b!important;color:#1f1300!important;border-color:#d97706!important;box-shadow:0 0 0 3px rgba(245,158,11,.35)!important;animation:trab 1s ease-in-out infinite}
@@ -1327,7 +1327,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v106';
+const VERSION='v107';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1385,7 +1385,9 @@ const avisoLec=q=>{const n=nFuera(q);if(!n)return'';const c=cuentaFuera(q);retur
  ${c.dig?`<br><span class="ley dig"></span><b>${c.dig} en rojo: posible error de digitación.</b> No coinciden con las demás lecturas del mismo punto, o la coma o el signo parecen equivocados. Revise y corrija.`:''}
  ${c.real?`<br><span class="ley real"></span><b style="color:#a35400">${c.real} en naranja: fuera de tolerancia real.</b> <span style="color:#a35400">Coinciden con las demás lecturas del punto, pero todas se alejan más del 10 % del valor nominal: el equipo está descalibrado.</span>`:''}
  <br>Si todas son reales, confírmelo:<label style="display:flex;gap:8px;align-items:center;margin:8px 0 0;color:var(--danger)"><input type="checkbox" data-conf="1" style="width:22px;height:22px;margin:0" ${confirmado(q)?'checked':''}> Confirmo que las lecturas marcadas (rojo y naranja) son reales y se deben certificar así</label></div>`};
-const inC=(q,p,l)=>`<input data-cell="${l.cell}" data-p="${p.id}" ${lecKPa(q)?'data-kpa="1" ':''}value="${esc(lecKPa(q)?fmtMPa(q.v[l.cell]):(q.v[l.cell]??''))}" inputmode="decimal" placeholder="${lecKPa(q)?'kPa':'—'}" class="${claseFuera(q,p,l)}${esNR(q,l.cell)?' nr':''}${incC(q,p,l)?' inc':''}">`;
+// v107: casillas de lecturas del PATRÓN en azul claro (termómetro IR, nevera, ventilador, flujómetro y manómetros)
+const esPatron=(q,p,l)=>l.k==='pt'||/patr[oó]n/i.test(p.label||'')||['flujo','mbaja','malta','mvac'].includes(q.tpl);
+const inC=(q,p,l)=>`<input data-cell="${l.cell}" data-p="${p.id}" ${lecKPa(q)?'data-kpa="1" ':''}value="${esc(lecKPa(q)?fmtMPa(q.v[l.cell]):(q.v[l.cell]??''))}" inputmode="decimal" placeholder="${lecKPa(q)?'kPa':'—'}" class="${claseFuera(q,p,l)}${esNR(q,l.cell)?' nr':''}${incC(q,p,l)?' inc':''}${esPatron(q,p,l)?' pat':''}">`;
 const inP=(q,p)=>p.prog.fijo?`<span class="st" style="font-weight:800;color:var(--navy)">${esc(nomTxt(q,p))}</span>`:`<input data-cell="${p.prog.cell}" data-p="${p.id}" data-prog="1" value="${esc(q.v[p.prog.cell]??'')}" ${T(q).check==='prog'?'inputmode="decimal"':''}>`;
 function seccionHtml(q,t,sc){
  if(sc.nr&&nrSec(q,sc))return`<div class="card"><div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(sc.titulo)}</span><button class="btn sm ghost" data-a="nrSec" data-id="${sc.id}">Quitar NR</button></div><p style="margin:4px 0 0;font-weight:800;color:var(--navy)">NR · No Registra</p><p class="muted small" style="margin:4px 0 0">En el certificado esta prueba queda en blanco.</p></div>`;
