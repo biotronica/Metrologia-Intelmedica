@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v104</title>
+<title>Metrología · Intelmedica v105</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -128,6 +128,8 @@ const ARCHIVOS={
  // «carpeta»: si en Drive hay varias copias con el mismo nombre, se usa la de esa carpeta.
  pulsi:{fCert:'B9',nombre:"F-38-P-SC02 PLANTILLA PULSIOXIMETRO V4.xlsx",busca:"PLANTILLA PULSIOXIMETRO",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"PULSIOXIMETRO",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'H34',metrologo:'B96',recepcion:'B117',fecha:'F117',certificado:'J117',tIni:'B121',tFin:'E121',hIni:'B123',hFin:'E123',equipo:'B127',serie:'G127',marca:'B129',activo:'G129',modelo:'B131',ubicacion:'G131'}},
+ termo:{nombre:"F-43-P-SC02 PLANTILLA TERMOMETRO IR V4.xlsx",busca:"PLANTILLA TERMOMETRO IR",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"IR",lab:"Laboratorio de Metrología de INTELMEDICA CORP ",   // v105
+  celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'G34',metrologo:'B103',recepcion:'B126',fecha:'F126',certificado:'I126',tIni:'B130',tFin:'E130',hIni:'B132',hFin:'E132',equipo:'B136',serie:'F136',marca:'B138',activo:'F138',modelo:'B140',ubicacion:'F140'}},
  nevera:{nombre:"F-52-P-SC02 PLANTILLA INCUBADORA Y NEVERA V2.xlsx",busca:"PLANTILLA INCUBADORA Y NEVERA",carpeta:'160_XGQ2UzNATl9xLA2Vue_V-4siP7YJi',hoja:"NEVERA",lab:"Laboratorio de Metrología de INTELMEDICA",   // v99
   celdas:{nombre:'B14',contacto:'G14',direccion:'B16',telefono:'G16',lugar:'G34',metrologo:'B94',recepcion:'B117',fecha:'F117',certificado:'I117',tIni:'B121',tFin:'E121',hIni:'B123',hFin:'E123',equipo:'B127',serie:'F127',marca:'B129',activo:'F129',modelo:'B131',ubicacion:'F131'},
   extra:[{k:'set',l:'Temperatura programada SET (°C) *',cell:'E140',num:true}]},
@@ -274,6 +276,9 @@ const TIPOS={
   secC('Frecuencia cardiaca (lpm)',M4,[40,60,130].map((n,i)=>pto('pfc'+n,String(n),n,vCol('BCD'[i],139,4)))),
   secC('Saturación SpO2 (%)',M4,[85,90,95,99].map((n,i)=>pto('psp'+n,String(n),n,vCol('GHIJ'[i],139,4))))]},
  // v84: Doppler fetal F-15 V4 — frecuencia cardiaca fetal 60…210 bpm, M1–M4 en C, D, F y G de las filas 133–138
+ // v105: Termómetro infrarrojo F-43 V4 — 35/37/40 °C, M1–M4 (filas 147–158); Body: patrón D, equipo E · Superficie: patrón F, equipo G. Una tarjeta por modo.
+ termo:{archivo:'termo',tipo:'Termómetro infrarrojo',equipo:'TERMOMETRO INFRARROJO',check:'prog',secciones:[['Body','b','D','E'],['Superficie','s','F','G']].map(([m,k,cp,ce])=>
+  secC(`Modo ${m} (°C)`,M4,[35,37,40].flatMap((n,i)=>[pto(`ir${k}${n}p`,`${n} °C patrón`,n,vCol(cp,147+4*i,4)),pto(`ir${k}${n}e`,`${n} °C equipo`,n,vCol(ce,147+4*i,4))])))},
  nevera:{archivo:'nevera',tipo:'Nevera / Incubadora de laboratorio',equipo:'NEVERA',   // v99: F-52 · 10 mediciones equipo (B) y patrón (D)
   equipos:['NEVERA','NEVERA PORTÁTIL','INCUBADORA','BAÑO SEROLÓGICO','DISPENSADOR DE PARAFINA','BAÑO PARA FLOTACIÓN DE TEJIDOS','CONGELADOR DE PLASMA','CRIÓSTATO','HORNO DESPARAFINADOR'],
   check:'prog',secciones:[secC('Temperatura (°C) · 10 mediciones',Array.from({length:10},(_,i)=>'M'+(i+1)),[pto('nve','Equipo bajo prueba',null,vCol('B',140,10)),pto('nvp','Patrón',null,vCol('D',140,10))],{orden:'fila',sinNom:true})]},
@@ -1319,7 +1324,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v104';
+const VERSION='v105';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1381,7 +1386,7 @@ const inC=(q,p,l)=>`<input data-cell="${l.cell}" data-p="${p.id}" ${lecKPa(q)?'d
 const inP=(q,p)=>p.prog.fijo?`<span class="st" style="font-weight:800;color:var(--navy)">${esc(nomTxt(q,p))}</span>`:`<input data-cell="${p.prog.cell}" data-p="${p.id}" data-prog="1" value="${esc(q.v[p.prog.cell]??'')}" ${T(q).check==='prog'?'inputmode="decimal"':''}>`;
 function seccionHtml(q,t,sc){
  if(sc.nr&&nrSec(q,sc))return`<div class="card"><div class="card-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(sc.titulo)}</span><button class="btn sm ghost" data-a="nrSec" data-id="${sc.id}">Quitar NR</button></div><p style="margin:4px 0 0;font-weight:800;color:var(--navy)">NR · No Registra</p><p class="muted small" style="margin:4px 0 0">En el certificado esta prueba queda en blanco.</p></div>`;
- if(sc.render==='cols'){const P=sc.puntos;return`<div class="card"><div class="card-title"${sc.nr?' style="display:flex;justify-content:space-between;align-items:center;gap:8px"':''}>${sc.nr?`<span>${esc(sc.titulo)}</span><button class="btn sm ghost" data-a="nrSec" data-id="${sc.id}" title="No Registra">NR</button>`:esc(sc.titulo)}</div><div class="lec" style="grid-template-columns:56px repeat(${P.length},minmax(0,1fr))"><span></span>${P.map(p=>`<span class="h">${esc(p.label)}</span>`).join('')}
+ if(sc.render==='cols'){const P=sc.puntos;return`<div class="card"><div class="card-title"${sc.nr?' style="display:flex;justify-content:space-between;align-items:center;gap:8px"':''}>${sc.nr?`<span>${esc(sc.titulo)}</span><button class="btn sm ghost" data-a="nrSec" data-id="${sc.id}" title="No Registra">NR</button>`:esc(sc.titulo)}</div><div class="lec${P.length>=6?' lec5':''}" style="grid-template-columns:${P.length>=6?50:56}px repeat(${P.length},minmax(0,1fr))"><span></span>${P.map(p=>`<span class="h">${esc(p.label)}</span>`).join('')}
   ${sc.sinNom?'':`<b>Nominal</b>${P.map(p=>inP(q,p)).join('')}`}
   ${sc.filas.map((f,i)=>`<b>${f}</b>`+P.map(p=>inC(q,p,p.lec[i])).join('')).join('')}
   <b>Prom.</b>${P.map(p=>`<span class="st" id="sp_${p.id}">${statsTxt(q,p).p}</span>`).join('')}
