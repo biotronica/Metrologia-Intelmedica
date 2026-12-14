@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v103</title>
+<title>Metrología · Intelmedica v104</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1049,6 +1049,32 @@ async function preguntarVacios(q){
 function marcarVacios(q){document.querySelectorAll('input.vacio').forEach(e=>e.classList.remove('vacio'));if(!q||ST.marcarVacios!==q.id)return;vacios(q).forEach(c=>{const el=$(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`);if(el)el.classList.add('vacio')})}
 function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
  setTimeout(()=>{const c=vacios(q)[0];const el=c&&($(`[data-cell="${c}"]`)||$(`[data-q="${c}"]`));if(el){el.scrollIntoView({block:'center'});el.focus()}},80)}
+// v104 (pedido de Ramiro): al pulsar Generar / Regenerar se muestra SIEMPRE todo lo que está vacío (cliente, calibración, equipo,
+// condiciones ambientales y toma de datos), aunque ya se hubiera confirmado antes. Sin confirmar o llenar, no se genera.
+const vacioTx=v=>!String(v??'').trim();
+function faltaTodo(q){const K=ST.cli,G=ST.gen,C=A(q).celdas||{},L=[];
+ [['nombre','nombre del cliente'],['contacto','contacto del cliente'],['direccion','dirección del cliente'],['telefono','teléfono del cliente']].forEach(([k,l])=>{if(C[k]&&vacioTx(K[k]))L.push(l)});
+ [['recepcion','fecha de recepción'],['metrologo','calibrado por (metrólogo)']].forEach(([k,l])=>{if(C[k]&&vacioTx(G[k]))L.push(l)});
+ [['equipo','equipo'],['marca','marca'],['modelo','modelo'],['serie','serie'],['activo','código / N.º de activo'],['ubicacion','ubicación']].forEach(([k,l])=>{if(C[k]&&vacioTx(q[k]))L.push(l)});
+ (A(q).extra||[]).filter(x=>!x.num&&(!x.cond||x.cond(q))&&vacioTx(q[x.k])).forEach(x=>L.push(x.l.replace(' *','').toLowerCase()));
+ const v=vacios(q),esC=c=>/^([^!]+!)?[A-Z]+\d+$/.test(c),lec=v.filter(esC).length;
+ v.filter(c=>!esC(c)).forEach(c=>L.push(nombreVacio(q,c)));if(lec)L.push(lec+' lectura(s) / valor(es) de la toma de datos');
+ return[...new Set(L)]}
+const deCliente=f=>/cliente|recepción|metrólogo/.test(f);
+async function confirmarFaltan(L){const C=L.map(q=>({q,f:faltaTodo(q)})).filter(x=>x.f.length);if(!C.length)return true;
+ const r=await dialogo('⚠️ Faltan datos',`<p style="margin-top:0">${C.length>1?`<b>${C.length}</b> equipos tienen`:'El equipo tiene'} campos sin llenar:</p>`+
+  C.map(x=>`<p style="margin:8px 0 2px"><b>${esc(cert(x.q)||'')} ${esc(x.q.equipo||T(x.q).tipo)}</b></p><ul class="small" style="margin:0 0 4px;padding-left:18px">${x.f.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`).join('')+
+  `<p class="muted small">Si confirma, el certificado se genera con esos campos vacíos («NI» en los datos del equipo).</p>`,
+  [{t:'✔ Confirmo, generar así',v:'si',cls:'navy'},{t:'✏️ Llenar los datos',v:'llenar',cls:'ghost'}]);
+ if(r==='si'){C.forEach(x=>{const v=vacios(x.q);if(v.length)x.q.vaciosOk=v.join(';')});guardar();return true}
+ const x=C[0],eqF=x.f.filter(f=>!deCliente(f)),vac=new Set(vacios(x.q).map(c=>/^([^!]+!)?[A-Z]+\d+$/.test(c)?'':nombreVacio(x.q,c)));
+ if(!eqF.length){ST.editando='';ST.paso='cliente';guardar();render();scrollTo(0,0)}   // solo faltan datos del cliente / calibración → paso 1
+ else if(eqF.every(f=>/lectura\(s\)/.test(f)||vac.has(f)))irAVacios(x.q);   // solo condiciones y lecturas → al primer campo vacío
+ else{ST.editando=x.q.id;guardar();render();scrollTo(0,0)}
+ toast('Llene los datos que faltan antes de generar','err');return false}
+// v104: si el certificado ya está generado, preguntar si se sobrescribe o se deja el que estaba (dejar = no se genera nada).
+const sobrescribir=(n,dia)=>dialogo(n>1?`Ya generados (${n})`:'Certificado ya generado',`<p style="margin-top:0">${n>1?`Estos <b>${n}</b> certificados${dia?` del <b>${esc(dia)}</b>`:''} ya están generados`:'Este certificado ya está generado'} en Drive.</p><p>¿Sobrescribir ${n>1?'los que ya estaban':'el que ya estaba'} con los datos actuales, o dejar${n>1?'los':'lo'} como está${n>1?'n':''}?</p>`,
+ [{t:n>1?'🔄 Sobrescribir todos':'🔄 Sobrescribir',v:true,cls:'navy'},{t:n>1?'Dejar los que estaban':'Dejar el que estaba',v:false,cls:'ghost'}]);
 
 /* =================== vistas =================== */
 const PASOS=['cliente','equipos','generar'];
@@ -1293,7 +1319,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v103';
+const VERSION='v104';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1646,11 +1672,13 @@ const ACT={
  quitar:()=>{if(!confirm('¿Quitar este equipo de la toma de datos?'))return;ST.eqs=ST.eqs.filter(q=>q.id!==ST.editando);ST.editando='';guardar();render()},
  usarCarpeta:()=>run(async()=>{const u=$('#destUrl').value.trim();const id=(/folders\/([^/?#]+)/.exec(u)||[])[1]||(/[?&]id=([^&#]+)/.exec(u)||[])[1]||u;if(!id)return;const f=await driveMeta(id);if(f.mimeType!==FOLDER)throw new Error('El enlace no es de una carpeta');ST.carpeta={id:f.id,name:f.name,cliente:norm(ST.cli.nombre)};guardar();render();toast('Carpeta seleccionada')}),
  vacios1:async id=>{const q=ST.eqs.find(x=>x.id===id);if(await preguntarVacios(q))render();else irAVacios(q)},
- gen1:id=>run(async()=>{const q=ST.eqs.find(x=>x.id===id);if(!generable(q))return toast('Corrija o confirme las lecturas en rojo antes de generar','err');try{await generar(q,est);toast('Excel generado ✔')}catch(e){if(!(e instanceof AuthError)){q.err=e.message;guardar()}throw e}finally{render()}}),
- genTodos:()=>run(async()=>{for(const q of ST.eqs.filter(q=>!q.noReal&&!q.hecho&&!faltanFijos(q).length&&!vaciosOk(q))){if(!(await preguntarVacios(q)))return irAVacios(q)}render();const L=ST.eqs.filter(q=>generable(q)&&!q.hecho);let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;guardar()}render()}toast(`${n} de ${L.length} Excel generado(s) ✔`)}),
+ gen1:id=>run(async()=>{const q=ST.eqs.find(x=>x.id===id);if(!q||q.noReal||faltanFijos(q).length||!confirmado(q))return toast('Corrija o confirme las lecturas en rojo antes de generar','err');
+  if(q.hecho&&!(await sobrescribir(1)))return toast('Se dejó el certificado que ya estaba');if(!(await confirmarFaltan([q])))return;if(!generable(q))return toast('Faltan datos en el equipo','err');try{await generar(q,est);toast('Excel generado ✔')}catch(e){if(!(e instanceof AuthError)){q.err=e.message;guardar()}throw e}finally{render()}}),
+ genTodos:()=>run(async()=>{if(!(await confirmarFaltan(ST.eqs.filter(q=>!q.noReal&&!q.hecho&&!faltanFijos(q).length&&confirmado(q)))))return;render();const L=ST.eqs.filter(q=>generable(q)&&!q.hecho);let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;guardar()}render()}toast(`${n} de ${L.length} Excel generado(s) ✔`)}),
  regenTodos:f=>run(async()=>{const dia=typeof f==='string'&&/^\d{4}-\d\d-\d\d$/.test(f)?f:'';const L=ST.eqs.filter(q=>q.hecho&&generable(q)&&(!dia||fechaEq(q)===dia));if(!L.length)return;
   // v67: con «dia» solo los del bloque «Tomados el …» (botón 🔄 Regenerar este día del paso 3)
-  if(!(await dialogo(dia?'Regenerar '+dia:'Regenerar todos',`<p>Se volverán a generar <b>${L.length}</b> Excel${dia?` de los equipos tomados el <b>${esc(dia)}</b>`:''} con los datos actuales. Los que están en Drive se reemplazan.</p>`,[{t:dia?'🔄 Regenerar este día':'🔄 Regenerar todos',v:true,cls:'navy'},{t:'Cancelar',v:false,cls:'ghost'}])))return;
+  if(!(await sobrescribir(L.length,dia)))return toast('Se dejaron los certificados que ya estaban');   // v104
+  if(!(await confirmarFaltan(L)))return;
   let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
  regenDia:f=>ACT.regenTodos(f),
  cambiarNube:n=>run(async()=>{if(!conectado()){irALogin();return}await cambiarCarpetaCampo(n||ST.cli.nombre)}),   // v103
