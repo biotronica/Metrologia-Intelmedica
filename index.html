@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v105</title>
+<title>Metrología · Intelmedica v106</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -314,7 +314,10 @@ let tt;function toast(m,cls=''){const t=$('#toast');t.textContent=m;t.className=
 
 /* =================== estado =================== */
 const KEY='metrologia_intelmedica_v1';
-function estadoNuevo(){return{paso:'cliente',tpl:'',cli:{nombre:'',contacto:'',direccion:'',telefono:''},gen:{recepcion:hoy(),fecha:hoy(),lugar:'En Sitio',metrologo:METROLOGOS[0]},eqs:[],editando:'',carpeta:null}}
+// v106: extensión telefónica opcional; en el certificado va en la misma casilla del teléfono: «6023725555 EXT. 123»
+const telExt=K=>{const t=MAY(K.telefono||'').trim(),e=String(K.ext||'').trim().replace(/^ext\.?\s*/i,'');return e?(t?t+' EXT. ':'EXT. ')+MAY(e):t};
+const partirTel=v=>{const m=String(v||'').match(/^(.*?)\s*\(?\s*EXT\.?\s*([^)]*)\)?\s*$/i);return m?{telefono:m[1].trim(),ext:m[2].trim()}:{telefono:String(v||'').trim(),ext:''}};
+function estadoNuevo(){return{paso:'cliente',tpl:'',cli:{nombre:'',contacto:'',direccion:'',telefono:'',ext:''},gen:{recepcion:hoy(),fecha:hoy(),lugar:'En Sitio',metrologo:METROLOGOS[0]},eqs:[],editando:'',carpeta:null}}
 let ST=Object.assign(estadoNuevo(),loadLS(KEY)||{});
 // v69: al abrir la app en un día nuevo, la fecha de calibración del Paso 1 pasa a ser la de hoy (la recepción no cambia)
 if(ST.gen&&(!ST.gen.fecha||ST.gen.fecha<hoy()))ST.gen.fecha=hoy();
@@ -656,7 +659,7 @@ async function generarEq(q,est){
   // Sheets no la convierta en número y se conserven los ceros de adelante (p. ej. serie 00123).
   // v58: ecógrafo → los datos generales van en la hoja de cada transductor elegido; «HOJA!celda» va solo a esa hoja
   const HJ=t.hojas?t.hojas(q):[hoja],tH=n=>(meta.sheets.find(s=>s.properties.title.trim()===String(n).trim())||{properties:{title:n}}).properties.title,d=[],put=(a,v)=>{const m=/^(.+)!([A-Z]+\d+)$/.exec(a);if(m)d.push({range:`'${tH(m[1])}'!${m[2]}`,values:[[v]]});else HJ.forEach(h=>d.push({range:`'${h}'!${a}`,values:[[v]]}))},tx=v=>/^[0-9+\-=.,]/.test(v)?"'"+v:v,txt=v=>{v=MAY(v).trim();return v===''?'NI':tx(v)};
-  put(C.nombre,tx(MAY(K.nombre).trim()));put(C.contacto,tx(MAY(K.contacto).trim()));put(C.direccion,tx(MAY(K.direccion).trim()));put(C.telefono,tx(MAY(K.telefono).trim()));
+  put(C.nombre,tx(MAY(K.nombre).trim()));put(C.contacto,tx(MAY(K.contacto).trim()));put(C.direccion,tx(MAY(K.direccion).trim()));put(C.telefono,tx(telExt(K)));
   put(C.lugar,G.lugar==='En Sitio'?'EN SITIO':MAY(a.lab));if(G.metrologo)put(C.metrologo,MAY(G.metrologo));put(C.recepcion,q.acred==='si'&&a.emision&&t.certHoja?fechaEq(q):G.recepcion);
   // v66: fecha de calibración = día en que se tomó el equipo (fechaEq). fCert: plantillas cuyo certificado toma la fecha de la celda de recepción.
   const fT=fechaEq(q);put(C.fecha,fT);if(a.fCert)put(a.fCert,fT);put(C.certificado,"'"+cert(q));
@@ -977,7 +980,7 @@ async function recuperarDeDrive(carpeta,est){
   for(const f of fs){n++;est(`Leyendo ${n}: ${f.name}`);try{const blob=await descargar(f.id);const kA=f.appProperties?.tpl,k=TIPOS[kA]?kA:kC||await tipoDeExcel(blob);if(!k){n--;continue}const V=await leerHoja(blob,ARCHIVOS[TIPOS[k].archivo].hoja);const r=equipoDesdeExcel(k,V,f);eqs.push(r.q);g=g||r.g;idbPut(r.q.id,{name:f.name,blob}).catch(()=>{})}catch(e){console.warn(e);fallos++}}}
  if(!eqs.length)throw new Error('No se encontraron certificados de la app en esa carpeta');
  eqs.sort((a,b)=>(+a.certificado||0)-(+b.certificado||0));
- const nuevo=estadoNuevo();Object.assign(nuevo.cli,{nombre:g.nombre,contacto:g.contacto,direccion:g.direccion,telefono:g.telefono});
+ const nuevo=estadoNuevo();Object.assign(nuevo.cli,{nombre:g.nombre,contacto:g.contacto,direccion:g.direccion},partirTel(g.telefono));
  Object.assign(nuevo.gen,{lugar:g.lugar,metrologo:g.metrologo||nuevo.gen.metrologo,recepcion:g.recepcion||nuevo.gen.recepcion,fecha:g.fecha||carpeta.name.slice(0,10)});
  nuevo.eqs=eqs;nuevo.tpl=eqs[eqs.length-1].tpl;nuevo.paso='generar';return{st:nuevo,fallos}}
 
@@ -1324,7 +1327,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v105';
+const VERSION='v106';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1346,7 +1349,7 @@ function vCliente(){
  ${ST.tpl?`<p class="muted small" style="margin:8px 0 0">Plantilla: ${esc(A().nombre.replace(/\.xlsx$/,''))}</p>`:''}</div>
  <div class="card"><div class="card-title">Datos del cliente</div>
  ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist><div id="avisoCli">${htmlAvisoCli(K.nombre)}</div>
- ${fi('cli','contacto','Contacto',K.contacto)}${fi('cli','direccion','Dirección',K.direccion)}${fi('cli','telefono','Teléfono',K.telefono,'inputmode="tel"')}</div>
+ ${fi('cli','contacto','Contacto',K.contacto)}${fi('cli','direccion','Dirección',K.direccion)}<div class="g2">${fi('cli','telefono','Teléfono',K.telefono,'inputmode="tel"')}${fi('cli','ext','Extensión',K.ext||'','inputmode="numeric" placeholder="Opcional"')}</div></div>
  <div class="card"><div class="card-title">Datos de la calibración</div>
  <div class="g2">${fi('gen','recepcion','Fecha de recepción',G.recepcion,'type="date"')}${fi('gen','fecha','Fecha de calibración',G.fecha,'type="date"')}</div>
  <label>Lugar de calibración<select data-g="gen" data-k="lugar">${LUGARES.map(l=>`<option ${G.lugar===l?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
