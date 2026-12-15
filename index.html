@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v107</title>
+<title>Metrología · Intelmedica v108</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -317,7 +317,7 @@ const KEY='metrologia_intelmedica_v1';
 // v106: extensión telefónica opcional; en el certificado va en la misma casilla del teléfono: «6023725555 EXT. 123»
 const telExt=K=>{const t=MAY(K.telefono||'').trim(),e=String(K.ext||'').trim().replace(/^ext\.?\s*/i,'');return e?(t?t+' EXT. ':'EXT. ')+MAY(e):t};
 const partirTel=v=>{const m=String(v||'').match(/^(.*?)\s*\(?\s*EXT\.?\s*([^)]*)\)?\s*$/i);return m?{telefono:m[1].trim(),ext:m[2].trim()}:{telefono:String(v||'').trim(),ext:''}};
-function estadoNuevo(){return{paso:'cliente',tpl:'',cli:{nombre:'',contacto:'',direccion:'',telefono:'',ext:''},gen:{recepcion:hoy(),fecha:hoy(),lugar:'En Sitio',metrologo:METROLOGOS[0]},eqs:[],editando:'',carpeta:null}}
+function estadoNuevo(){return{paso:'cliente',tpl:'',cli:{nombre:'',contacto:'',direccion:'',telefono:'',ext:'',otro:false,trae:'',abrev:''},gen:{recepcion:hoy(),fecha:hoy(),lugar:'En Sitio',metrologo:METROLOGOS[0]},eqs:[],editando:'',carpeta:null}}
 let ST=Object.assign(estadoNuevo(),loadLS(KEY)||{});
 // v69: al abrir la app en un día nuevo, la fecha de calibración del Paso 1 pasa a ser la de hoy (la recepción no cambia)
 if(ST.gen&&(!ST.gen.fecha||ST.gen.fecha<hoy()))ST.gen.fecha=hoy();
@@ -867,6 +867,15 @@ async function carpetaTomaId(cMet,f){const corto=carpetaToma(f),largo=carpetaTom
 // La carpeta del cliente: si el nombre es igual se usa; si hay parecidas se PREGUNTA cuál es (o crear una nueva); si no hay, se crea.
 // La respuesta queda guardada por cliente (no se vuelve a preguntar). Si la copia falla, el certificado en METROLOGIA queda igual.
 const CAMPO_RAIZ='1. DATOS EN CAMPO',CAMPO_INI='RD';
+// v108: «Los equipos los trae otra empresa»: el certificado sale a nombre del PROPIETARIO (datos del cliente), pero la copia en
+// 1. DATOS EN CAMPO va a la carpeta de QUIEN LOS TRAE, en la subcarpeta «ABREV_AAAA-MM-DD_RD» (abreviatura del propietario).
+// Si son del mismo cliente, la subcarpeta del día es «AAAA-MM-DD_RD».
+const PAL_SUELTA=new Set(['DE','DEL','LA','LAS','LOS','EL','Y','E','EN','SAS','S.A.S','S.A.S.','SA','S.A','S.A.','LTDA','LTDA.','IPS','ESE','E.S.E','E.S.E.']);
+const abrevDe=n=>{const W=MAY(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9. ]/g,' ').split(/\s+/).filter(Boolean),P=W.filter(w=>!PAL_SUELTA.has(w));
+ const L=P.length?P:W;return L.length===1?L[0].replace(/\./g,'').slice(0,12):L.map(w=>w[0]).join('')};
+const traeDe=st=>{const c=st&&st.cli||{};return c.otro&&String(c.trae||'').trim()?String(c.trae).trim():String(c.nombre||'')};
+const abrevCli=c=>String(c.abrev||'').trim()?limpiaCarpeta(MAY(String(c.abrev).trim())).replace(/\s+/g,''):abrevDe(c.nombre);
+const diaCampo=()=>ST.cli.otro&&String(ST.cli.trae||'').trim()?`${abrevCli(ST.cli)}_${hoy()}_${CAMPO_INI}`:`${hoy()}_${CAMPO_INI}`;
 AJ.campoCli=AJ.campoCli||{};
 async function campoRaiz(){if(AJ.campoRaiz)return AJ.campoRaiz;
  const L=await driveList(`name='${dq(CAMPO_RAIZ)}' and mimeType='${FOLDER}' and trashed=false`,'id,name,capabilities(canAddChildren)');
@@ -876,12 +885,12 @@ function parecidasCarpeta(cliente,fs){const A=tokCli(cliente);if(!A.length)retur
  return fs.map(f=>{const B=tokCli(f.name);if(!B.length)return null;const okB=B.filter(b=>A.some(a=>tokIgual(a,b))).length,okA=A.filter(a=>B.some(b=>tokIgual(a,b))).length;
   const sc=(okA+okB)/(A.length+B.length);return okB===B.length||sc>=0.6?{f,sc:sc+(okB===B.length?1:0)}:null}).filter(Boolean).sort((x,y)=>y.sc-x.sc).slice(0,4).map(x=>x.f)}
 let CAMPO_PEND={};
-function campoCliente(raiz){const k=norm(ST.cli.nombre);return CAMPO_PEND[k]=CAMPO_PEND[k]||(async()=>{try{
+function campoCliente(raiz){const TN=traeDe(ST),k=norm(TN);return CAMPO_PEND[k]=CAMPO_PEND[k]||(async()=>{try{
  const g=AJ.campoCli[k];if(g){try{const m=await api(`${DRV}/${encodeURIComponent(g.id)}?supportsAllDrives=true&fields=id,trashed`);if(!m.trashed)return g.id}catch(e){if(e instanceof AuthError)throw e}}
- const fs=await driveList(`'${dq(raiz)}' in parents and mimeType='${FOLDER}' and trashed=false`),nuevo=limpiaCarpeta(clienteCorto(ST.cli.nombre));
- let f=fs.find(x=>norm(x.name)===norm(ST.cli.nombre)||norm(x.name)===norm(nuevo));
- if(!f){const P=parecidasCarpeta(ST.cli.nombre,fs);
-  if(P.length){const r=await dialogo('Carpeta en «1. DATOS EN CAMPO»',`<p>¿Alguna de estas carpetas es del cliente <b>${esc(MAY(ST.cli.nombre))}</b>?</p><p class="muted small">Ahí se guarda la copia de los Excel en la carpeta «${esc(hoy()+' '+CAMPO_INI)}».</p>`,
+ const fs=await driveList(`'${dq(raiz)}' in parents and mimeType='${FOLDER}' and trashed=false`),nuevo=limpiaCarpeta(clienteCorto(TN));
+ let f=fs.find(x=>norm(x.name)===norm(TN)||norm(x.name)===norm(nuevo));
+ if(!f){const P=parecidasCarpeta(TN,fs);
+  if(P.length){const r=await dialogo('Carpeta en «1. DATOS EN CAMPO»',`<p>¿Alguna de estas carpetas es ${ST.cli.otro?'de quien trae los equipos':'del cliente'} <b>${esc(MAY(TN))}</b>?</p><p class="muted small">Ahí se guarda la copia de los Excel en la carpeta «${esc(diaCampo())}».</p>`,
     [...P.map(x=>({t:'📁 '+esc(x.name),v:x.id,cls:'navy'})),{t:'No, crear carpeta nueva «'+esc(nuevo)+'»',v:'',cls:'ghost'}]);
    if(r)f=P.find(x=>x.id===r)}}
  const id=f?f.id:(await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nuevo,mimeType:FOLDER,parents:[raiz],appProperties:MARCA_APP})})).id;
@@ -909,7 +918,7 @@ async function cambiarCarpetaCampo(nombreCli){
   else{const f=fs.find(x=>x.id===r);destino={id:f.id,name:f.name}}
   break}
  AJ.campoCli[k]=destino;saveLS(KEY+'_aj',AJ);
- const E=tomasHist().filter(t=>claveCli(t.st.cli?.nombre)===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
+ const E=tomasHist().filter(t=>claveCli(traeDe(t.st))===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
  for(const q of E){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);if(m.trashed)continue;
    if(!esDeApp(m)){omit++;continue}
    const eqF=(m.parents||[])[0],eM=await api(`${DRV}/${encodeURIComponent(eqF)}?supportsAllDrives=true&fields=id,name,parents`),diaF=(eM.parents||[])[0],dM=await api(`${DRV}/${encodeURIComponent(diaF)}?supportsAllDrives=true&fields=id,name,parents`);
@@ -921,7 +930,7 @@ async function cambiarCarpetaCampo(nombreCli){
  toast(`📁 Carpeta: ${destino.name} · ${mov} copia(s) movida(s)${omit?` · ${omit} sin mover (no las hizo la app)`:''}`);render()}
 async function copiaCampo(q,fid,nombre,blob,est){
  est('Copiando a 1. DATOS EN CAMPO…');
- const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,`${hoy()} ${CAMPO_INI}`),eq=await subcarpetaCampo(dia,subCarpeta(q));
+ const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,diaCampo()),eq=await subcarpetaCampo(dia,subCarpeta(q));
  if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);
   if(!esDeApp(m)&&!m.trashed){delete q.campo}   // no la creó la app: no se toca, se hace una copia nueva
   else if(!m.trashed&&(m.parents||[]).includes(eq)){if(blob)await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
@@ -1062,13 +1071,14 @@ function irAVacios(q){ST.editando=q.id;ST.marcarVacios=q.id;guardar();render();
 const vacioTx=v=>!String(v??'').trim();
 function faltaTodo(q){const K=ST.cli,G=ST.gen,C=A(q).celdas||{},L=[];
  [['nombre','nombre del cliente'],['contacto','contacto del cliente'],['direccion','dirección del cliente'],['telefono','teléfono del cliente']].forEach(([k,l])=>{if(C[k]&&vacioTx(K[k]))L.push(l)});
+ if(K.otro&&vacioTx(K.trae))L.push('quién trae los equipos');   // v108
  [['recepcion','fecha de recepción'],['metrologo','calibrado por (metrólogo)']].forEach(([k,l])=>{if(C[k]&&vacioTx(G[k]))L.push(l)});
  [['equipo','equipo'],['marca','marca'],['modelo','modelo'],['serie','serie'],['activo','código / N.º de activo'],['ubicacion','ubicación']].forEach(([k,l])=>{if(C[k]&&vacioTx(q[k]))L.push(l)});
  (A(q).extra||[]).filter(x=>!x.num&&(!x.cond||x.cond(q))&&vacioTx(q[x.k])).forEach(x=>L.push(x.l.replace(' *','').toLowerCase()));
  const v=vacios(q),esC=c=>/^([^!]+!)?[A-Z]+\d+$/.test(c),lec=v.filter(esC).length;
  v.filter(c=>!esC(c)).forEach(c=>L.push(nombreVacio(q,c)));if(lec)L.push(lec+' lectura(s) / valor(es) de la toma de datos');
  return[...new Set(L)]}
-const deCliente=f=>/cliente|recepción|metrólogo/.test(f);
+const deCliente=f=>/cliente|recepción|metrólogo|trae los equipos/.test(f);
 async function confirmarFaltan(L){const C=L.map(q=>({q,f:faltaTodo(q)})).filter(x=>x.f.length);if(!C.length)return true;
  const r=await dialogo('⚠️ Faltan datos',`<p style="margin-top:0">${C.length>1?`<b>${C.length}</b> equipos tienen`:'El equipo tiene'} campos sin llenar:</p>`+
   C.map(x=>`<p style="margin:8px 0 2px"><b>${esc(cert(x.q)||'')} ${esc(x.q.equipo||T(x.q).tipo)}</b></p><ul class="small" style="margin:0 0 4px;padding-left:18px">${x.f.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`).join('')+
@@ -1327,7 +1337,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v107';
+const VERSION='v108';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1349,7 +1359,13 @@ function vCliente(){
  ${ST.tpl?`<p class="muted small" style="margin:8px 0 0">Plantilla: ${esc(A().nombre.replace(/\.xlsx$/,''))}</p>`:''}</div>
  <div class="card"><div class="card-title">Datos del cliente</div>
  ${fi('cli','nombre','Nombre del cliente *',K.nombre,'list="dlCli" autocomplete="off"')}<datalist id="dlCli">${CLIENTES.map(c=>`<option value="${esc(c.nombre)}">`).join('')}</datalist><div id="avisoCli">${htmlAvisoCli(K.nombre)}</div>
- ${fi('cli','contacto','Contacto',K.contacto)}${fi('cli','direccion','Dirección',K.direccion)}<div class="g2">${fi('cli','telefono','Teléfono',K.telefono,'inputmode="tel"')}${fi('cli','ext','Extensión',K.ext||'','inputmode="numeric" placeholder="Opcional"')}</div></div>
+ ${fi('cli','contacto','Contacto',K.contacto)}${fi('cli','direccion','Dirección',K.direccion)}<div class="g2">${fi('cli','telefono','Teléfono',K.telefono,'inputmode="tel"')}${fi('cli','ext','Extensión',K.ext||'','inputmode="numeric" placeholder="Opcional"')}</div>
+ <label style="display:flex;align-items:center;gap:10px;margin:12px 0 0;font-weight:700"><input type="checkbox" data-otro="1" ${K.otro?'checked':''} style="width:22px;height:22px;margin:0;accent-color:var(--navy)">Los equipos los trae otra empresa</label>
+ ${K.otro?`<div style="margin-top:8px;padding:10px;border:1.5px solid #b5cfea;background:#f3f8fd;border-radius:12px">
+  <p class="muted small" style="margin:0 0 6px">El certificado sale a nombre del cliente de arriba (propietario). La copia en 1. DATOS EN CAMPO se guarda en la carpeta de quien trae los equipos.</p>
+  ${fi('cli','trae','Quién trae los equipos *',K.trae||'','list="dlCli" autocomplete="off"')}
+  ${fi('cli','abrev','Abreviatura del propietario',K.abrev||'',`placeholder="${esc(abrevDe(K.nombre)||'Ej.: CO')}" autocapitalize="characters"`)}
+  <p class="small" style="margin:4px 0 0">Carpeta del día: <b id="dcPrev">${esc(diaCampo())}</b></p></div>`:''}</div>
  <div class="card"><div class="card-title">Datos de la calibración</div>
  <div class="g2">${fi('gen','recepcion','Fecha de recepción',G.recepcion,'type="date"')}${fi('gen','fecha','Fecha de calibración',G.fecha,'type="date"')}</div>
  <label>Lugar de calibración<select data-g="gen" data-k="lugar">${LUGARES.map(l=>`<option ${G.lugar===l?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
@@ -1368,7 +1384,7 @@ function pieNube(f,G){const H=G.filter(q=>q.hecho&&!q.noReal);if(!H.length)retur
  return`<div class="nubeDia" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 14px;padding:9px 12px;border-radius:10px;border:1px solid ${ok?'#9fd3b0':'#f0c36d'};background:${ok?'#eaf7ee':'#fff7e0'}">
  <label style="display:flex;align-items:center;gap:8px;margin:0;font-weight:700"><input type="checkbox" disabled ${ok?'checked':''} style="width:20px;height:20px;accent-color:#2e8b57">☁️ Copiados a 1. DATOS EN CAMPO: ${n} de ${H.length}</label>
  ${ok?'':`<button class="btn sm" data-a="copiarNube" data-id="${esc(f)}">☁️ Copiar ${H.length-n} faltante${H.length-n>1?'s':''}</button>`}
- <span class="small" style="flex-basis:100%">📁 Carpeta: <b>${esc((AJ.campoCli||{})[norm(ST.cli.nombre)]?.name||'se elige al copiar')}</b> · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="">Cambiar</button></span></div>`}
+ <span class="small" style="flex-basis:100%">📁 Carpeta: <b>${esc((AJ.campoCli||{})[norm(traeDe(ST))]?.name||'se elige al copiar')}</b> · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="">Cambiar</button></span></div>`}
 function vEquipos(){
  const t=T(),cuenta=k=>ST.eqs.filter(q=>grupoT(q.tpl||ST.tpl)===k).length;
  return topbar('Equipos',`Paso 2 de 3 · ${esc(ST.cli.nombre||'Cliente')}`,'atrasCliente')+`<div class="content">
@@ -1540,7 +1556,7 @@ function vHistCli(){const g=gruposCli().find(x=>x.k===HCLI);if(!g){HCLI='';retur
  <div class="card"><div class="card-title">🏥 ${esc(g.nombre)}</div><p class="small" style="margin-top:0">${L.length} equipo(s) en ${F.length} día(s) de toma${nubeTxt(L.map(x=>x.q))}</p>
  <button class="btn navy block" data-a="histAbrir" data-id="${esc(ult.id)}">▶ Continuar con este cliente</button>
  <p class="muted small" style="margin:6px 0 0">Abre la toma más reciente (${fFecha(ult.st.gen?.fecha)}) para agregar equipos, corregir o generar.</p>
- <p class="small" style="margin:10px 0 0">📁 Carpeta en 1. DATOS EN CAMPO: <b>${esc((AJ.campoCli||{})[norm(sinCopia(ult.st.cli?.nombre))]?.name||'se elige al copiar')}</b> · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="${esc(sinCopia(ult.st.cli?.nombre))}">Cambiar</button></p></div>
+ <p class="small" style="margin:10px 0 0">📁 Carpeta en 1. DATOS EN CAMPO: <b>${esc((AJ.campoCli||{})[norm(sinCopia(traeDe(ult.st)))]?.name||'se elige al copiar')}</b>${ult.st.cli?.otro&&ult.st.cli?.trae?` (trae: ${esc(ult.st.cli.trae)})`:''} · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="${esc(sinCopia(traeDe(ult.st)))}">Cambiar</button></p></div>
  <div class="card"><div class="card-title">📋 Equipos por fecha de toma</div>
  ${F.map(f=>{const G=L.filter(x=>fEqH(x.q,x.t.st)===f);return`<div class="bloqF">📅 Tomados el ${esc(f||'—')} · ${G.length} equipo${G.length>1?'s':''}</div>`+G.map(fila).join('')}).join('')}</div>
  <div class="card"><div class="card-title">🗂 Tomas guardadas (${g.tomas.length})</div>${g.tomas.slice().sort((a,b)=>b.ts-a.ts).map(t=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">Recepción ${fFecha(t.st.gen?.fecha)}${t.actual?' <span class="chip warn">Abierta</span>':''}</div><div class="s">${(t.st.eqs||[]).length} equipo(s)</div></div>
@@ -1691,7 +1707,7 @@ const ACT={
   if(!(await confirmarFaltan(L)))return;
   let n=0;for(const q of L){try{await generar(q,m=>est(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;q.err=e.message;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');guardar()}render()}toast(`${n} de ${L.length} Excel regenerado(s) ✔`)}),
  regenDia:f=>ACT.regenTodos(f),
- cambiarNube:n=>run(async()=>{if(!conectado()){irALogin();return}await cambiarCarpetaCampo(n||ST.cli.nombre)}),   // v103
+ cambiarNube:n=>run(async()=>{if(!conectado()){irALogin();return}await cambiarCarpetaCampo(n||traeDe(ST))}),   // v103
  copiarNube:f=>run(async()=>{if(!conectado()){irALogin();return}const L=ST.eqs.filter(q=>q.hecho&&!q.noReal&&!q.campo&&fechaEq(q)===f);let n=0,err='';   // v96
   for(const q of L){const id=(/\/d\/([^/?#]+)/.exec(q.hecho)||[])[1];if(!id)continue;try{await copiaCampo(q,id,q.archivo||(cert(q)+' '+q.equipo+'.xlsx'),null,m=>toast(`(${n+1}/${L.length}) ${m}`));n++}catch(e){if(e instanceof AuthError)throw e;err=e.message;q.errCampo=e.message}}
   guardar();render();toast(err?`☁️ ${n} de ${L.length} copiados · error: ${err}`:`☁️ ${n} certificado(s) copiados a 1. DATOS EN CAMPO ✔`,err?'err':'')}),
@@ -1754,7 +1770,7 @@ document.addEventListener('input',ev=>{
  if(el.id==='histQ'){HQ=el.value;const l=$('#histLista');if(l)l.innerHTML=histLista();pintarBusqDrive();programarBusqDrive();return}
  if(el.id==='drvQ'){const l=$('#drvLista');if(l)l.innerHTML=drvLista(el.value);return}
  if(el.tagName==='INPUT'&&(d.g||d.q||d.cell)&&el.type!=='date'&&el.value!==MAY(el.value)){const a=el.selectionStart,b=el.selectionEnd;el.value=MAY(el.value);try{el.setSelectionRange(a,b)}catch(e){}}
- if(d.g==='cli'||d.g==='gen'){ST[d.g][d.k]=el.value;if(d.g==='cli'&&d.k==='nombre'){const b=$('#btnSig');if(b)b.disabled=!(el.value.trim()&&ST.tpl);clearTimeout(window.tCli);window.tCli=setTimeout(()=>revisarCli(el,true),1200)}guardar();return}
+ if(d.g==='cli'||d.g==='gen'){ST[d.g][d.k]=el.value;if(d.g==='cli'){const pv=$('#dcPrev');if(pv)pv.textContent=diaCampo();const ab=$('[data-k="abrev"]');if(ab&&d.k==='nombre')ab.placeholder=abrevDe(el.value)||'Ej.: CO'}if(d.g==='cli'&&d.k==='nombre'){const b=$('#btnSig');if(b)b.disabled=!(el.value.trim()&&ST.tpl);clearTimeout(window.tCli);window.tCli=setTimeout(()=>revisarCli(el,true),1200)}guardar();return}
  if(d.conf)return;
  const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;
  if(d.q&&el.tagName!=='SELECT')q[d.q]=el.value;else if(d.cell&&d.kpa){q.v=q.v||{};q.vk=q.vk||{};q.mpa=true;q.vk[d.cell]=el.value;const n=num(el.value);q.v[d.cell]=n===null?el.value:String(aMPa(n))}else if(d.cell){q.v=q.v||{};q.v[d.cell]=el.value}else return;
@@ -1765,6 +1781,7 @@ document.addEventListener('input',ev=>{
  guardar();
 });
 document.addEventListener('change',ev=>{
+ if(ev.target.dataset&&ev.target.dataset.otro){ST.cli.otro=ev.target.checked;guardar();const y=scrollY;render();scrollTo(0,y);return}   // v108
  if(ev.target.id==='ocrFile'){const f=ev.target.files&&ev.target.files[0];if(f)leerEtiqueta(f);return} // v71
  const el=ev.target,d=el.dataset;
  if(d.q&&el.tagName==='SELECT'){const q=ST.eqs.find(x=>x.id===ST.editando);if(q){q[d.q]=el.value;(q.hecho&&(q.hechoAnt=q.hecho),q.hecho='');migrarMPa(q);guardar();render()}return}
