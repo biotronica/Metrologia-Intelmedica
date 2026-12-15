@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v111</title>
+<title>Metrología · Intelmedica v112</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -390,7 +390,7 @@ function archivar(conCliente){
 }
 let CLIENTES=loadLS(KEY+'_cli')||[];
 // v86: si el nombre del cliente se parece a uno de la Base de Clientes pero no está escrito igual, avisar y ofrecer el nombre completo de la base
-const ABREV_CLI={HPTAL:'HOSPITAL',HOSP:'HOSPITAL',DEPTAL:'DEPARTAMENTAL',DPTAL:'DEPARTAMENTAL',CLIN:'CLINICA',CTRO:'CENTRO',UNIV:'UNIVERSITARIO',FUND:'FUNDACION',STA:'SANTA',STO:'SANTO',SN:'SAN'};
+const ABREV_CLI={HPTAL:'HOSPITAL',HOSP:'HOSPITAL',DEPTAL:'DEPARTAMENTAL',DPTAL:'DEPARTAMENTAL',CLIN:'CLINICA',CTRO:'CENTRO',UNIV:'UNIVERSITARIO',U:'UNIVERSIDAD',FUND:'FUNDACION',STA:'SANTA',STO:'SANTO',SN:'SAN'};
 const PAL_VACIAS=new Set(['DE','DEL','LA','EL','LOS','LAS','Y','E','SAS','SA','S','A','LTDA','IPS','ESE','EPS','THE','DR','DRA']);
 const tokCli=s=>norm(s).toUpperCase().replace(/[^A-Z0-9 ]+/g,' ').split(' ').filter(Boolean).map(w=>ABREV_CLI[w]||w).filter(w=>!PAL_VACIAS.has(w));
 function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;if(!m||!n)return m||n;let p=Array.from({length:n+1},(_,j)=>j);
@@ -615,7 +615,7 @@ async function generar(q,est){
 const NOM_MAX=80;
 const ABREV={MAQUINA:'MAQ.',ANESTESIA:'ANEST.',MULTIPARAMETRO:'MULTIP.',MANOVACUOMETRO:'MANOVAC.',MANOMETRO:'MANOM.',VENTILADOR:'VENT.',FLUJOMETRO:'FLUJ.',
  DIGITAL:'DIG.',MECANICO:'MEC.',PORTATIL:'PORT.',NEONATAL:'NEON.',PEDIATRICO:'PED.',TRANSPORTE:'TRANSP.',PRESION:'PRES.',
- HOSPITAL:'HPTAL.',DEPARTAMENTAL:'DEPTAL.',DEPARTA:'DEPTAL.',DEPARTAM:'DEPTAL.',UNIVERSITARIO:'UNIV.',UNIVERSITARIA:'UNIV.',UNIVERSIDAD:'UNIV.',FUNDACION:'FUND.',CLINICA:'CLIN.',CENTRO:'CTRO.',
+ HOSPITAL:'HPTAL.',DEPARTAMENTAL:'DEPTAL.',DEPARTA:'DEPTAL.',DEPARTAM:'DEPTAL.',UNIVERSITARIO:'UNIV.',UNIVERSITARIA:'UNIV.',UNIVERSIDAD:'U',FUNDACION:'FUND.',CLINICA:'CLIN.',CENTRO:'CTRO.',
  MEDICO:'MED.',MEDICA:'MED.',MEDICOS:'MED.',INSTITUTO:'INST.',SOCIEDAD:'SOC.',ASOCIACION:'ASOC.',EMPRESA:'EMP.',SOCIAL:'SOC.',
  SERVICIOS:'SERV.',SERVICIO:'SERV.',INTERNACIONAL:'INTL.',NACIONAL:'NAL.',LABORATORIO:'LAB.',ODONTOLOGICA:'ODONT.',ODONTOLOGIA:'ODONT.',
  ESPECIALIZADA:'ESPEC.',ESPECIALIZADO:'ESPEC.',INTEGRAL:'INTEG.',COOPERATIVA:'COOP.',CORPORACION:'CORP.',ADMINISTRADORA:'ADMIN.',
@@ -623,7 +623,7 @@ const ABREV={MAQUINA:'MAQ.',ANESTESIA:'ANEST.',MULTIPARAMETRO:'MULTIP.',MANOVACU
 const PALVACIAS=new Set(['DE','DEL','LA','LAS','LOS','EL','Y','E']);
 const sinTilde=x=>x.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 // v53: estas se abrevian SIEMPRE en el nombre del archivo y de la carpeta (pedido de Ramiro), aunque el nombre sea corto.
-const SIEMPRE=new Set(['HOSPITAL','DEPARTAMENTAL','DEPARTA','DEPARTAM']);
+const SIEMPRE=new Set(['HOSPITAL','DEPARTAMENTAL','DEPARTA','DEPARTAM','UNIVERSIDAD']);   // v112: UNIVERSIDAD → U
 const abrevSiempre=t=>String(t||'').split(/\s+/).filter(Boolean).map(w=>{const k=sinTilde(w.toUpperCase()).replace(/[.,]/g,'');return SIEMPRE.has(k)?ABREV[k]:w}).join(' ');
 const abreviar=t=>t.split(/\s+/).filter(w=>w&&!PALVACIAS.has(sinTilde(w.toUpperCase()))).map(w=>ABREV[sinTilde(w.toUpperCase()).replace(/[.,]/g,'')]||w).join(' ');
 function nombreCorto(certi,equipo,ident,cliente,fecha){
@@ -1354,7 +1354,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v111';
+const VERSION='v112';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
