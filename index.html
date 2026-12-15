@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v110</title>
+<title>Metrología · Intelmedica v111</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -881,6 +881,10 @@ const traeDe=st=>{const c=st&&st.cli||{};return traeOtro(c)&&c.dest==='trae'?Str
 const textoDest=()=>{const K=ST.cli;if(!traeOtro(K))return 'carpeta del cliente › '+diaCampo();return K.dest==='trae'?MAY(K.trae)+' › '+diaCampo():K.dest==='dueno'?MAY(K.nombre)+' › '+diaCampo():'se pregunta al generar (quien trae o dueño)'};
 const abrevCli=c=>String(c.abrev||'').trim()?limpiaCarpeta(MAY(String(c.abrev).trim())).replace(/\s+/g,''):abrevDe(c.nombre);
 const diaCampo=()=>traeOtro(ST.cli)&&ST.cli.dest==='trae'?`${abrevCli(ST.cli)}_${hoy()}_${CAMPO_INI}`:`${hoy()}_${CAMPO_INI}`;
+// v111: la carpeta del día lleva la abreviatura del dueño SIEMPRE que la carpeta de 1. DATOS EN CAMPO no sea la del dueño
+// (con la casilla, o porque se eligió/cambió a la carpeta de otra empresa con «📁 Carpeta · Cambiar»).
+const esCarpetaDe=(dueno,carp)=>{if(!carp)return true;const a=norm(dueno),b=norm(carp);if(a===b||norm(limpiaCarpeta(clienteCorto(dueno)))===b)return true;return parecidasCarpeta(dueno,[{name:carp}]).length>0};
+const diaPara=(c,carp,fecha)=>esCarpetaDe(c.nombre,carp)?`${fecha}_${CAMPO_INI}`:`${abrevCli(c)}_${fecha}_${CAMPO_INI}`;
 let DEST_PEND=null;
 function elegirDest(){if(!traeOtro(ST.cli)||ST.cli.dest)return Promise.resolve(true);
  return DEST_PEND=DEST_PEND||(async()=>{try{const K=ST.cli,ab=abrevCli(K);
@@ -929,20 +933,21 @@ async function cambiarCarpetaCampo(nombreCli){
   else{const f=fs.find(x=>x.id===r);destino={id:f.id,name:f.name}}
   break}
  AJ.campoCli[k]=destino;saveLS(KEY+'_aj',AJ);
- const E=tomasHist().filter(t=>claveCli(traeDe(t.st))===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
+ const E=tomasHist().filter(t=>claveCli(traeDe(t.st))===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo).map(q=>(q._cli=t.st.cli||{},q)));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
  for(const q of E){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);if(m.trashed)continue;
    if(!esDeApp(m)){omit++;continue}
    const eqF=(m.parents||[])[0],eM=await api(`${DRV}/${encodeURIComponent(eqF)}?supportsAllDrives=true&fields=id,name,parents`),diaF=(eM.parents||[])[0],dM=await api(`${DRV}/${encodeURIComponent(diaF)}?supportsAllDrives=true&fields=id,name,parents`);
    if((dM.parents||[]).includes(destino.id))continue;
-   const nDia=await subcarpetaCampo(destino.id,dM.name),nEq=await subcarpetaCampo(nDia,eM.name);
+   const fM=String(dM.name).match(/(\d{4}-\d{2}-\d{2})[ _]RD$/i),nDia=await subcarpetaCampo(destino.id,fM?diaPara(q._cli,destino.name,fM[1]):dM.name),nEq=await subcarpetaCampo(nDia,eM.name);
    await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&addParents=${encodeURIComponent(nEq)}&removeParents=${encodeURIComponent(eqF)}&fields=id`,{method:'PATCH',body:'{}',headers:{'Content-Type':'application/json'}});
    viejas.add(eqF);viejasD.add(diaF);mov++}catch(e){if(e instanceof AuthError)throw e;console.warn(e);omit++}}
+ E.forEach(q=>delete q._cli);
  await quitarVaciasCampo([...viejas,...viejasD]);   // primero las de equipo, luego las de fecha
  toast(`📁 Carpeta: ${destino.name} · ${mov} copia(s) movida(s)${omit?` · ${omit} sin mover (no las hizo la app)`:''}`);render()}
 async function copiaCampo(q,fid,nombre,blob,est){
  if(!(await elegirDest()))throw new Error('no se eligió la carpeta (quien trae o dueño)');   // v109
  est('Copiando a 1. DATOS EN CAMPO…');
- const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,diaCampo()),eq=await subcarpetaCampo(dia,subCarpeta(q));
+ const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,diaPara(ST.cli,(AJ.campoCli[norm(traeDe(ST))]||{}).name,hoy())),eq=await subcarpetaCampo(dia,subCarpeta(q));
  if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);
   if(!esDeApp(m)&&!m.trashed){delete q.campo}   // no la creó la app: no se toca, se hace una copia nueva
   else if(!m.trashed&&(m.parents||[]).includes(eq)){if(blob)await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
@@ -1349,7 +1354,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v110';
+const VERSION='v111';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
