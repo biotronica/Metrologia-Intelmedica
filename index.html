@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v112</title>
+<title>Metrología · Intelmedica v113</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1269,6 +1269,27 @@ function copiaSync(st){const c=JSON.parse(JSON.stringify(st));c.editando='';c.ma
 function programarSync(ms=8000){clearTimeout(SYNC_T);SYNC_T=setTimeout(()=>sincronizar().catch(()=>{}),ms)}
 let SYNC_DIR_ID='';
 async function carpetaSync(){return SYNC_DIR_ID||(SYNC_DIR_ID=await subcarpeta(await subcarpeta(AJ.comp||CONFIG.COMPARTIDOS,CONFIG.CARPETA_METRO),SYNC_DIR))}
+// v113: recupera equipos que se perdieron cuando una copia vieja pisó la toma: revisa las versiones de los últimos 3 días de
+// TODOS los archivos de la toma y, por cada equipo (q.id), se queda con la versión que tiene más datos (si aquí no está generado).
+const pesoEq=q=>{if(!q)return-1;let n=0;['certificado','marca','modelo','serie','activo','ubicacion','tIni','tFin','hIni','hFin'].forEach(k=>{if(String(q[k]||'').trim())n+=2});
+ Object.entries(q.v||{}).forEach(([k,v])=>{if(String(v??'').trim()&&!k.startsWith('_'))n++});if(q.hecho)n+=1000;return n};
+async function recuperarToma(id,L,loc){const desde=Date.now()-3*864e5,vers=[];
+ for(const f of L){let rv=[];try{rv=(await api(`${DRV}/${encodeURIComponent(f.id)}/revisions?fields=revisions(id,modifiedTime)&pageSize=200`)).revisions||[]}catch(e){if(e instanceof AuthError)throw e}
+  rv=rv.filter(x=>Date.parse(x.modifiedTime)>=desde);
+  for(const x of rv){try{const r=await (await fetch(`${DRV}/${encodeURIComponent(f.id)}/revisions/${encodeURIComponent(x.id)}?alt=media`,{headers:{Authorization:'Bearer '+token}})).json();if(r&&r.st)vers.push(r)}catch(e){}}
+  try{const r=await (await fetch(`${DRV}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+token}})).json();if(r&&r.st)vers.push(r)}catch(e){}}
+ if(!vers.length)return 0;vers.sort((a,b)=>(a.upd||0)-(b.upd||0));
+ const base=loc?loc.st:JSON.parse(JSON.stringify(vers[vers.length-1].st));if(!base.eqs)base.eqs=[];
+ const mejor={};vers.forEach(r=>(r.st.eqs||[]).forEach(q=>{if(q&&q.id&&pesoEq(q)>pesoEq(mejor[q.id]))mejor[q.id]=q}));
+ let n=0,txt=[];
+ Object.values(mejor).forEach(q=>{const i=base.eqs.findIndex(x=>x.id===q.id);
+  if(i<0){if((q.fToma||'')>=hoyMenos(3)&&pesoEq(q)>0){base.eqs.push(JSON.parse(JSON.stringify(q)));n++;txt.push(q.certificado||q.equipo)}}
+  else if(!base.eqs[i].hecho&&pesoEq(q)>pesoEq(base.eqs[i])){base.eqs[i]=JSON.parse(JSON.stringify(q));n++;txt.push(q.certificado||q.equipo)}});
+ if(!n)return 0;
+ if(loc&&loc.actual){ST.eqs=base.eqs;saveLS(KEY,ST)}
+ else{const j=HIST.findIndex(x=>x.id===id);if(j>=0){HIST[j].st.eqs=base.eqs;HIST[j].ts=Date.now()}else HIST.unshift({id,ts:Date.now(),st:copiaSync(base)});guardarHist()}
+ setTimeout(()=>toast(`♻️ Recuperado${n>1?'s':''} ${n} equipo${n>1?'s':''} de ${MAY(base.cli?.nombre||'')}: ${txt.join(', ')}`),1200);return n}
+const hoyMenos=d=>{const t=new Date(Date.now()-d*864e5);return`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
 async function sincronizar(traer){
  if(SYNC_ON||!conectado()||!navigator.onLine)return false;SYNC_ON=true;let nuevas=0,act=0;
  try{const dir=await carpetaSync();
@@ -1277,10 +1298,21 @@ async function sincronizar(traer){
   const locales=[];if(conDatos(ST))locales.push({id:ST.histId,st:ST,actual:true});
   HIST.forEach(h=>{if(h.id!==ST.histId&&!(SYNC.m[h.id]||{}).skip)locales.push({id:h.id,st:h.st})});
   // 1) TRAER lo que cambió en otro aparato
-  const rem=await driveList(`'${dq(dir)}' in parents and trashed=false and mimeType='application/json'`,'id,name,appProperties');
-  for(const f of rem){const id=f.appProperties?.toma,upd=+(f.appProperties?.upd||0);if(!id)continue;const m=SYNC.m[id]||{};
+  const rem0=await driveList(`'${dq(dir)}' in parents and trashed=false and mimeType='application/json'`,'id,name,appProperties,modifiedTime');
+  // v113: una toma podía tener VARIOS archivos (uno por aparato/sesión) y la app traía copias viejas encima de la actual.
+  // Ahora: por cada toma se usa solo el archivo más reciente (upd), solo si es más nuevo que lo que ya se tiene, y los
+  // duplicados se recuperan (equipos perdidos, ver recuperarToma) y se mandan a la papelera.
+  const GR={};rem0.forEach(f=>{const id=f.appProperties?.toma;if(id)(GR[id]=GR[id]||[]).push(f)});
+  const updDe=f=>+(f.appProperties?.upd||0)||Date.parse(f.modifiedTime||0)||0;
+  const rem=Object.values(GR).map(L=>{L.sort((a,b)=>updDe(b)-updDe(a));return L[0]});
+  for(const[id,L]of Object.entries(GR)){if(L.length<2)continue;const m=SYNC.m[id]||{};if(m.borrado||m.skip)continue;
+   const loc=locales.find(x=>x.id===id);if(loc&&loc.actual&&ST.editando)continue;
+   try{const n=await recuperarToma(id,L,loc);if(n)act++;
+    for(const f of L.slice(1))try{await api(`${DRV}/${encodeURIComponent(f.id)}?supportsAllDrives=true`,{method:'PATCH',body:JSON.stringify({trashed:true})})}catch(e){if(e instanceof AuthError)throw e}
+    SYNC.m[id]={...m,fid:L[0].id,upd:n?Math.max(m.upd||0,updDe(L[0])):(m.upd||0)}}catch(e){if(e instanceof AuthError)throw e;console.warn('recuperar',id,e)}}
+  for(const f of rem){const id=f.appProperties?.toma,upd=updDe(f);if(!id)continue;const m=SYNC.m[id]||{};
    if(m.borrado)continue;
-   if(m.fid===f.id&&upd<=(m.upd||0))continue;           // nada nuevo
+   if(upd<=(m.upd||0)){if(m.fid!==f.id&&!m.skip)SYNC.m[id]={...m,fid:f.id};continue}   // v113: nada MÁS NUEVO (antes bastaba con que fuera otro archivo)
    const loc=locales.find(x=>x.id===id),sucioL=loc&&huella(loc.st)!==m.h;
    const r=await (await fetch(`${DRV}/${encodeURIComponent(f.id)}?alt=media&supportsAllDrives=true`,{headers:{Authorization:'Bearer '+token}})).json();
    if(!r||!r.st)continue;const st=r.st;st.histId=id;
@@ -1297,7 +1329,8 @@ async function sincronizar(traer){
   for(const l of locales){const m=SYNC.m[l.id]||{},h=huella(l.st);if(m.h===h&&m.fid)continue;
    const upd=Date.now(),cuerpo=JSON.stringify({v:1,id:l.id,upd,dev:aparato(),st:copiaSync(l.st)});
    const meta={name:`toma ${l.id}.json`,mimeType:'application/json',parents:[dir],appProperties:{toma:l.id,upd:String(upd)},description:`${MAY(l.st.cli?.nombre)||'SIN CLIENTE'} · ${(l.st.eqs||[]).length} equipo(s) · ${aparato()}`};
-   let fid=m.fid;try{const x=await subir(new Blob([cuerpo],{type:'application/json'}),meta,'application/json',fid);fid=x.id}
+   let fid=m.fid||(rem.find(f=>f.appProperties?.toma===l.id)||{}).id;try{   // v113: nunca crear un segundo archivo para la misma toma
+   const x=await subir(new Blob([cuerpo],{type:'application/json'}),meta,'application/json',fid);fid=x.id}
    catch(e){if(e instanceof AuthError)throw e;if(!fid)throw e;const x=await subir(new Blob([cuerpo],{type:'application/json'}),meta,'application/json');fid=x.id}
    SYNC.m[l.id]={fid,upd,h}}
   SYNC.t=Date.now();SYNC_ERR='';guardarSync();
@@ -1354,7 +1387,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v112';
+const VERSION='v113';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
