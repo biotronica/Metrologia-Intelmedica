@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v113</title>
+<title>Metrología · Intelmedica v114</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -90,6 +90,7 @@ textarea{display:block;width:100%;padding:11px 12px;border:1px solid var(--borde
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%) translateY(20px);background:#16212C;color:#fff;padding:11px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;z-index:50;max-width:92%;text-align:center;pointer-events:none}
 #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}#toast.err{background:var(--danger)}
 details summary{cursor:pointer;font-weight:700;color:var(--navy);font-size:14px}
+details.fechaH[open]>summary{color:var(--navy)}details.fechaH>summary::-webkit-details-marker{display:none}
 </style>
 </head>
 <body>
@@ -417,7 +418,7 @@ const SECC=(t,q)=>t.secciones.filter(sc=>!sc.cond||!q||sc.cond(q));
 const PUNTOS=(t,q)=>SECC(t,q).filter(sc=>!nrSec(q,sc)).flatMap(sc=>sc.puntos);
 function eqNuevo(prev){const t=T(),v={},mismo=prev&&(prev.tpl||ST.tpl)===ST.tpl;PUNTOS(t).forEach(p=>{v[p.prog.cell]=(mismo?prev?.v?.[p.prog.cell]:null)??String(p.prog.def??'')});
  const q={id:uid(),fToma:fLocal(Date.now()),tpl:ST.tpl,certificado:'',acred:prev?.acred||'',equipo:t.equipo,marca:t.marca||'',modelo:t.modelo||'',serie:'',activo:'',ubicacion:prev?.ubicacion||'',tIni:'',tFin:'',hIni:'',hFin:'',   /* v63: cada equipo con sus condiciones (no se copian del anterior) */v,hecho:'',err:''};
- (A().extra||[]).forEach(x=>q[x.k]=(mismo&&prev?.[x.k])||x.def||'');if(!mismo)q.ubicacion=prev?.ubicacion||'';q.mpa=T(q)===TIPOS.mvac&&(q.unidades==='kPa'||q.unidades==='MPa');return q}
+ (A().extra||[]).forEach(x=>q[x.k]=(mismo&&prev?.[x.k])||x.def||'');if(!mismo)q.ubicacion=prev?.ubicacion||'';q.mpa=lecKPa(q);return q}
 // Borradores de la versión anterior (solo flujómetro): se pasan al formato nuevo.
 function migrarDEA(L){(L||[]).forEach(q=>{if(q.tpl!=='dea'&&q.tpl!=='deam')return;q.v=q.v||{};PUNTOS(TIPOS[q.tpl]).forEach(p=>{if(!p.prog.fijo&&(q.v[p.prog.cell]===undefined||q.v[p.prog.cell]===''))q.v[p.prog.cell]=String(p.prog.def)})})}   // v93
 migrarDEA(ST.eqs);(HIST||[]).forEach(h=>migrarDEA(h.st?.eqs));
@@ -455,9 +456,10 @@ const faltanLec=(q)=>{const t=T(q),pc=pocos(q);return PUNTOS(t,q).filter(p=>obli
 const faltaProg=q=>{const t=T(q);return t.check==='prog'&&PUNTOS(t,q).some(p=>!p.prog.fijo&&val(q,p.prog.cell)===null)};
 // Manovacuómetro: la capacidad máxima es de vacío, se escribe con "-" delante automáticamente.
 const capNeg=(x,q)=>T(q)===TIPOS.mvac&&x.k==='capacidad';
-// Manovacuómetro con instrumento en kPa o MPa: el patrón se lee en kPa y en la plantilla va en MPa (÷1000).
+// Manovacuómetro con instrumento en MPa: el patrón se lee en kPa y en la plantilla va en MPa (÷1000). En kPa (v114) queda tal cual.
 // En las demás unidades (mmHg, psi…) las lecturas van en la unidad del instrumento, tal como se digitan.
-const lecKPa=q=>T(q)===TIPOS.mvac&&(q.unidades==='kPa'||q.unidades==='MPa');
+// v114: si el instrumento está en kPa (la misma unidad del patrón) las lecturas quedan en kPa, sin convertir; solo en MPa se convierte.
+const lecKPa=q=>T(q)===TIPOS.mvac&&q.unidades==='MPa';
 const aMPa=n=>Number((n/1000).toPrecision(12));
 // Desde v24 las lecturas del patrón se GUARDAN en MPa (q.v) y lo digitado en kPa queda en q.vk.
 // La casilla muestra kPa mientras se escribe y MPa al salir de ella.
@@ -991,7 +993,7 @@ function equipoDesdeExcel(k,V,file){const t=TIPOS[k],a=ARCHIVOS[t.archivo],C=a.c
  (a.extra||[]).forEach(x=>{if(!x.cell)return;let v=strV(V[x.cell]);if(capNeg(x,q))v=v.replace(/^\s*[-−]\s*/,'');q[x.k]=v});
  if(k==='mon'){const hay=f=>[0,1,2,3].some(i=>['B','C','D','E','F','G','H','I','J'].some(cl=>strV(V[cl+(f+i)])!==''));q.ibp=hay(273)?'CANAL 1 Y 2':hay(260)?'CANAL 1':'NO TIENE'}
  PUNTOS(t,q).forEach(p=>{if(!p.prog.fijo){const pv=strV(V[p.prog.cell]);q.v[p.prog.cell]=pv===''?String(p.prog.def):pv}p.lec.forEach(l=>{const x=strV(V[l.cell]);if(x!=='')q.v[l.cell]=x})});
- q.mpa=k==='mvac'&&(q.unidades==='kPa'||q.unidades==='MPa');q.conf=true;
+ q.mpa=k==='mvac'&&q.unidades==='MPa';q.conf=true;
  const g={nombre:strV(V[C.nombre]),contacto:strV(V[C.contacto]),direccion:strV(V[C.direccion]),telefono:strV(V[C.telefono]),
   lugar:/sitio/i.test(strV(V[C.lugar]))?'En Sitio':LUGARES[1],metrologo:strV(V[C.metrologo]),recepcion:fechaDe(V[C.recepcion]),fecha:fechaDe(V[C.fecha])};
  if(g.fecha)q.fToma=g.fecha; // v66: al recuperar, conserva el día de toma del certificado
@@ -1387,7 +1389,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v113';
+const VERSION='v114';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1587,6 +1589,7 @@ function gruposCli(){const G=new Map();
  // v102: el cliente con la toma (fecha de calibración) más reciente arriba; luego en orden descendente de su última fecha
  G.forEach(g=>{g.ult=g.tomas.flatMap(t=>(t.st.eqs||[]).map(q=>fEqH(q,t.st)).concat(t.st.gen?.fecha||'')).filter(Boolean).sort().pop()||''});
  return [...G.values()].sort((a,b)=>b.ult.localeCompare(a.ult)||b.ts-a.ts)}
+const isoF=f=>{const m=String(f||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:String(f||'')};
 const eqsGrupo=g=>g.tomas.flatMap(t=>(t.st.eqs||[]).map(q=>({q,t})));
 const fEqH=(q,S)=>fechaEqDe(q,S)||S.gen?.fecha||'';
 const nubeTxt=E=>{const H=E.filter(q=>q.hecho&&!q.noReal);return H.length?` · <b style="color:${H.every(q=>q.campo)?'#2e8b57':'#b07a00'}">${H.every(q=>q.campo)?'☑ ☁️ en DATOS EN CAMPO':`☐ ☁️ ${H.filter(q=>q.campo).length} de ${H.length} en DATOS EN CAMPO`}</b>`:''};
@@ -1598,7 +1601,8 @@ function histLista(){
   return`<div class="eq" data-a="histCli" data-id="${esc(g.k)}"><div class="main"><div class="t">${esc(g.nombre)}${abierta?' <span class="chip warn">Abierta</span>':''}</div>
   <div class="s">${E.length} equipo(s)${E.length?' · '+(gen===E.length?'todos generados':`${gen} de ${E.length} generado(s)`):''}${nubeTxt(E)}<br>${F.length?(F.length>1?`${fFecha(F[0])} a ${fFecha(F[F.length-1])} · ${F.length} días`:fFecha(F[0])):''}</div></div><span class="btn sm">Ver ›</span></div>`}).join('')}
 function vHistCli(){const g=gruposCli().find(x=>x.k===HCLI);if(!g){HCLI='';return vHistorial()}
- const L=eqsGrupo(g),F=[...new Set(L.map(({q,t})=>fEqH(q,t.st)))].sort().reverse(),ult=g.tomas.slice().sort((a,b)=>b.ts-a.ts)[0];
+ const L=eqsGrupo(g),F=[...new Set(L.map(({q,t})=>fEqH(q,t.st)))].sort((a,b)=>isoF(b).localeCompare(isoF(a))),   // v114: más reciente arriba
+ ult=g.tomas.slice().sort((a,b)=>b.ts-a.ts)[0];
  const fila=({q,t})=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">${q.certificado?`<span class="${certCls(q)}">${esc(cert(q))}</span> `:''}${esc(q.equipo||T(q).equipo)}${q.marca?' · '+esc(q.marca):''}${q.modelo?' '+esc(q.modelo):''}</div>
   <div class="s">S/N ${esc(q.serie||'—')}${q.activo&&!/^ni$/i.test(q.activo)?' · CÓD. '+esc(q.activo):''} · ${q.noReal?'<span class="chip">🚫 No realizado</span>':q.hecho?'<span class="chip ok">Generado</span>':'<span class="chip warn">Sin generar</span>'}${q.hecho&&!q.noReal?(q.campo?' ☁️':' <span class="muted">☐ ☁️</span>'):''}
   ${q.hecho?`<br><a href="${esc(q.hecho)}" target="_blank" rel="noopener">📄 Abrir Excel en Drive</a>`:''}</div></div><button class="btn sm ghost" data-a="histAbrir" data-id="${esc(t.id)}">Abrir toma</button></div>`;
@@ -1608,7 +1612,8 @@ function vHistCli(){const g=gruposCli().find(x=>x.k===HCLI);if(!g){HCLI='';retur
  <p class="muted small" style="margin:6px 0 0">Abre la toma más reciente (${fFecha(ult.st.gen?.fecha)}) para agregar equipos, corregir o generar.</p>
  <p class="small" style="margin:10px 0 0">📁 Carpeta en 1. DATOS EN CAMPO: <b>${esc((AJ.campoCli||{})[norm(sinCopia(traeDe(ult.st)))]?.name||'se elige al copiar')}</b>${ult.st.cli?.otro&&ult.st.cli?.trae?` (trae: ${esc(ult.st.cli.trae)})`:''} · <button class="btn sm ghost" style="padding:2px 10px;min-height:0" data-a="cambiarNube" data-id="${esc(sinCopia(traeDe(ult.st)))}">Cambiar</button></p></div>
  <div class="card"><div class="card-title">📋 Equipos por fecha de toma</div>
- ${F.map(f=>{const G=L.filter(x=>fEqH(x.q,x.t.st)===f);return`<div class="bloqF">📅 Tomados el ${esc(f||'—')} · ${G.length} equipo${G.length>1?'s':''}</div>`+G.map(fila).join('')}).join('')}</div>
+ <p class="muted small" style="margin:0 0 6px">Toque una fecha para ver sus equipos. La más reciente va arriba.</p>
+ ${F.map(f=>{const G=L.filter(x=>fEqH(x.q,x.t.st)===f);return`<details class="fechaH"><summary class="bloqF" style="cursor:pointer;list-style:none;background:#eaf1f8;color:var(--navy,#0e2a47);border:1px solid #c9d8e8">▸ 📅 ${esc(/^\d{4}-\d\d-\d\d$/.test(f)?fFecha(f):(f||'—'))} · ${G.length} equipo${G.length>1?'s':''}${nubeTxt(G.map(x=>x.q))}</summary>${G.map(fila).join('')}</details>`}).join('')}</div>
  <div class="card"><div class="card-title">🗂 Tomas guardadas (${g.tomas.length})</div>${g.tomas.slice().sort((a,b)=>b.ts-a.ts).map(t=>`<div class="eq" style="cursor:default"><div class="main"><div class="t">Recepción ${fFecha(t.st.gen?.fecha)}${t.actual?' <span class="chip warn">Abierta</span>':''}</div><div class="s">${(t.st.eqs||[]).length} equipo(s)</div></div>
   <div style="display:flex;gap:6px"><button class="btn sm" data-a="histAbrir" data-id="${esc(t.id)}">Abrir</button>${HIST.some(h=>h.id===t.id)?`<button class="btn sm ghost" data-a="histBorrar" data-id="${esc(t.id)}" title="Borrar del historial">🗑</button>`:''}</div></div>`).join('')}</div></div>`}
 function vDrive(){
