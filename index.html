@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v114</title>
+<title>Metrología · Intelmedica v115</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1389,7 +1389,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v114';
+const VERSION='v115';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1814,11 +1814,27 @@ ACT.celZip=()=>run(async()=>{
 // al entrar se selecciona el valor anterior, así lo que se escriba lo reemplaza. No aplica a cliente ni a
 // la identificación del equipo.
 const REEMPLAZA=new Set(['tIni','tFin','hIni','hFin','capacidad','resolucion','pCorte','pBlend','pCoag','pBip','division']);
-const esReemplazo=el=>el&&el.tagName==='INPUT'&&(el.dataset.cell!==undefined||REEMPLAZA.has(el.dataset.q));
+// v115: en TODAS las casillas de texto/número, al entrar se selecciona lo que había: lo primero que se escriba lo reemplaza.
+const TIPOS_TXT=new Set(['text','search','tel','number','email','url','password']);
+const esReemplazo=el=>el&&el.tagName==='INPUT'&&TIPOS_TXT.has(el.type||'text')&&!el.readOnly&&!el.disabled;
+// v115: sugerencias en las casillas del equipo con los valores ya usados en todas las tomas (celular y PC, todos los clientes).
+// El modelo propone primero los de la marca escrita. La lista se arma al entrar en la casilla.
+const SIN_SUG=new Set(['certificado','fToma']);
+function valoresUsados(k,q){const C=new Map(),pri=new Map(),mq=norm(q?.marca||'');
+ const add=e=>{const v=String(e?.[k]??'').trim();if(!v||/^(ni|n\/a|na|-|—)$/i.test(v))return;const key=MAY(v);C.set(key,(C.get(key)||0)+1);if(k==='modelo'&&mq&&norm(e.marca||'')===mq)pri.set(key,1)};
+ (ST.eqs||[]).forEach(e=>e!==q&&add(e));HIST.forEach(h=>(h.st?.eqs||[]).forEach(add));
+ return[...C.entries()].sort((a,b)=>(pri.get(b[0])||0)-(pri.get(a[0])||0)||b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,300).map(x=>x[0])}
+function sugerir(el){const k=el.dataset.q;if(!k||SIN_SUG.has(k)||!TIPOS_TXT.has(el.type||'text'))return;const q=ST.eqs.find(x=>x.id===ST.editando);if(!q)return;
+ let id=el.getAttribute('list'),dl=id&&document.getElementById(id);
+ if(!dl){id='dlq_'+k;dl=document.getElementById(id);if(!dl){dl=document.createElement('datalist');dl.id=id;document.body.appendChild(dl)}el.setAttribute('list',id);el.setAttribute('autocomplete','off')}
+ if(!dl.dataset.base)dl.dataset.base=JSON.stringify([...dl.options].map(o=>o.value));
+ const base=JSON.parse(dl.dataset.base),usados=valoresUsados(k,q).filter(v=>!base.some(b=>MAY(b)===v));
+ dl.innerHTML=[...base,...usados].map(v=>`<option value="${esc(v)}">`).join('')}
 document.addEventListener('focusin',ev=>{const el=ev.target;
+ if(el.tagName==='INPUT'&&el.dataset?.q)try{sugerir(el)}catch(e){}
  if(el.dataset?.kpa){const q=ST.eqs.find(x=>x.id===ST.editando);if(q)el.value=val(q,el.dataset.cell)===null?(q.v?.[el.dataset.cell]??''):kpaDe(q,el.dataset.cell)}
  if(!esReemplazo(el)||!el.value)return;
- const sel=()=>{try{el.setSelectionRange(0,el.value.length)}catch(e){el.select()}};sel();setTimeout(sel,0);setTimeout(sel,60)});
+ const v0=el.value,sel=()=>{if(el.value!==v0||document.activeElement!==el)return;try{el.setSelectionRange(0,el.value.length)}catch(e){el.select()}};sel();setTimeout(sel,0);setTimeout(sel,60)});   // v115: no volver a seleccionar si ya se empezó a escribir
 document.addEventListener('mouseup',ev=>{if(esReemplazo(ev.target)&&document.activeElement===ev.target&&ev.target.selectionStart===0&&ev.target.selectionEnd===ev.target.value.length)ev.preventDefault()},true);
 document.addEventListener('input',ev=>{
  const el=ev.target,d=el.dataset;
