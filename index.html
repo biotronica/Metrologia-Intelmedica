@@ -17,7 +17,7 @@
    document.body.appendChild(d)})}})();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Metrología · Intelmedica v116</title>
+<title>Metrología · Intelmedica v117</title>
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -920,6 +920,20 @@ const esDeApp=m=>m&&m.appProperties&&m.appProperties.creadoPor==='metrologia-app
 async function subcarpetaCampo(padre,nombre){const fs=await driveList(`'${dq(padre)}' in parents and mimeType='${FOLDER}' and trashed=false`);
  const f=fs.find(x=>norm(x.name)===norm(nombre));if(f)return f.id;
  return (await api(`${DRV}?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,mimeType:FOLDER,parents:[padre],appProperties:MARCA_APP})})).id}
+// v117: en 1. DATOS EN CAMPO los certificados del día van juntos en «fecha_RD» (sin carpeta por equipo). juntarCampo mueve
+// una sola vez las copias que la app había puesto en «fecha RD › EQUIPO» a la carpeta del día y borra las de equipo que quedan vacías.
+const ES_DIA=/\d{4}-\d{2}-\d{2}[ _]RD$/i;let JUNTANDO=false;
+async function juntarCampo(){if(JUNTANDO||!conectado())return;JUNTANDO=true;let mov=0;const vac=new Set();
+ try{for(const t of tomasHist())for(const q of (t.st.eqs||[])){if(!q.campo||q.campoJunto)continue;
+   try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);
+    if(m.trashed||!esDeApp(m)){q.campoJunto=1;continue}
+    const pF=(m.parents||[])[0],pM=await api(`${DRV}/${encodeURIComponent(pF)}?supportsAllDrives=true&fields=id,name,parents,appProperties`);
+    if(!ES_DIA.test(pM.name||'')&&esDeApp(pM)){const dF=(pM.parents||[])[0],dM=await api(`${DRV}/${encodeURIComponent(dF)}?supportsAllDrives=true&fields=id,name`);
+     if(ES_DIA.test(dM.name||'')){await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&addParents=${encodeURIComponent(dF)}&removeParents=${encodeURIComponent(pF)}&fields=id`,{method:'PATCH',body:'{}',headers:{'Content-Type':'application/json'}});vac.add(pF);mov++}}
+    q.campoJunto=1}catch(e){if(e instanceof AuthError)throw e;if(e&&/404|not found/i.test(String(e.message||e)))q.campoJunto=1}}
+  await quitarVaciasCampo([...vac]);
+  if(mov){guardar();guardarHist();toast(`📁 ${mov} certificado(s) juntados en la carpeta de su fecha (1. DATOS EN CAMPO)`)}}
+ catch(e){console.warn('juntarCampo',e)}finally{JUNTANDO=false}}
 async function quitarVaciasCampo(ids){for(const id of ids){try{const m=await api(`${DRV}/${encodeURIComponent(id)}?supportsAllDrives=true&fields=id,appProperties`);if(esDeApp(m))await borrarSiVacias([id])}catch(e){if(e instanceof AuthError)throw e}}}
 // v103: cambiar la carpeta del cliente en «1. DATOS EN CAMPO» (si se eligió otra por error). Se elige la carpeta correcta
 // y las copias que la app ya puso (solo las que llevan su marca) se MUEVEN ahí, conservando «fecha RD › EQUIPO».
@@ -938,26 +952,27 @@ async function cambiarCarpetaCampo(nombreCli){
  const E=tomasHist().filter(t=>claveCli(traeDe(t.st))===claveCli(nombreCli)).flatMap(t=>(t.st.eqs||[]).filter(q=>q.campo).map(q=>(q._cli=t.st.cli||{},q)));let mov=0,omit=0;const viejas=new Set(),viejasD=new Set();
  for(const q of E){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);if(m.trashed)continue;
    if(!esDeApp(m)){omit++;continue}
-   const eqF=(m.parents||[])[0],eM=await api(`${DRV}/${encodeURIComponent(eqF)}?supportsAllDrives=true&fields=id,name,parents`),diaF=(eM.parents||[])[0],dM=await api(`${DRV}/${encodeURIComponent(diaF)}?supportsAllDrives=true&fields=id,name,parents`);
+   const pF=(m.parents||[])[0],pM=await api(`${DRV}/${encodeURIComponent(pF)}?supportsAllDrives=true&fields=id,name,parents`),enDia=ES_DIA.test(pM.name||''),
+    eqF=enDia?null:pF,diaF=enDia?pF:(pM.parents||[])[0],dM=enDia?pM:await api(`${DRV}/${encodeURIComponent(diaF)}?supportsAllDrives=true&fields=id,name,parents`);
    if((dM.parents||[]).includes(destino.id))continue;
-   const fM=String(dM.name).match(/(\d{4}-\d{2}-\d{2})[ _]RD$/i),nDia=await subcarpetaCampo(destino.id,fM?diaPara(q._cli,destino.name,fM[1]):dM.name),nEq=await subcarpetaCampo(nDia,eM.name);
-   await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&addParents=${encodeURIComponent(nEq)}&removeParents=${encodeURIComponent(eqF)}&fields=id`,{method:'PATCH',body:'{}',headers:{'Content-Type':'application/json'}});
-   viejas.add(eqF);viejasD.add(diaF);mov++}catch(e){if(e instanceof AuthError)throw e;console.warn(e);omit++}}
+   const fM=String(dM.name).match(/(\d{4}-\d{2}-\d{2})[ _]RD$/i),nDia=await subcarpetaCampo(destino.id,fM?diaPara(q._cli,destino.name,fM[1]):dM.name);
+   await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&addParents=${encodeURIComponent(nDia)}&removeParents=${encodeURIComponent(pF)}&fields=id`,{method:'PATCH',body:'{}',headers:{'Content-Type':'application/json'}});
+   if(eqF)viejas.add(eqF);viejasD.add(diaF);q.campoJunto=1;mov++}catch(e){if(e instanceof AuthError)throw e;console.warn(e);omit++}}
  E.forEach(q=>delete q._cli);
  await quitarVaciasCampo([...viejas,...viejasD]);   // primero las de equipo, luego las de fecha
  toast(`📁 Carpeta: ${destino.name} · ${mov} copia(s) movida(s)${omit?` · ${omit} sin mover (no las hizo la app)`:''}`);render()}
 async function copiaCampo(q,fid,nombre,blob,est){
  if(!(await elegirDest()))throw new Error('no se eligió la carpeta (quien trae o dueño)');   // v109
  est('Copiando a 1. DATOS EN CAMPO…');
- const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,diaPara(ST.cli,(AJ.campoCli[norm(traeDe(ST))]||{}).name,hoy())),eq=await subcarpetaCampo(dia,subCarpeta(q));
+ const raiz=await campoRaiz(),cli=await campoCliente(raiz),dia=await subcarpetaCampo(cli,diaPara(ST.cli,(AJ.campoCli[norm(traeDe(ST))]||{}).name,hoy())),eq=dia;   // v117: sin subcarpeta por equipo
  if(q.campo){try{const m=await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id,parents,trashed,appProperties`);
   if(!esDeApp(m)&&!m.trashed){delete q.campo}   // no la creó la app: no se toca, se hace una copia nueva
   else if(!m.trashed&&(m.parents||[]).includes(eq)){if(blob)await subir(blob,{name:nombre},MIME_XLSX,q.campo);return}   // mismo día y equipo: se reemplaza
   if(!m.trashed&&esDeApp(m)){await api(`${DRV}/${encodeURIComponent(q.campo)}?supportsAllDrives=true&fields=id`,{method:'PATCH',body:JSON.stringify({trashed:true}),headers:{'Content-Type':'application/json'}});
    const ps=m.parents||[];let abu=[];for(const p of ps){try{abu=abu.concat((await driveMeta(p)).parents||[])}catch(e){}}
-   await quitarVaciasCampo([...ps,...abu.filter(x=>x!==cli&&x!==dia)])}}catch(e){if(e instanceof AuthError)throw e}}
+   await quitarVaciasCampo([...ps.filter(x=>x!==dia),...abu.filter(x=>x!==cli&&x!==dia)])}}catch(e){if(e instanceof AuthError)throw e}}
  const c=await api(`${DRV}/${encodeURIComponent(fid)}/copy?supportsAllDrives=true&fields=id`,{method:'POST',body:JSON.stringify({name:nombre,parents:[eq],appProperties:MARCA_APP})});
- q.campo=c.id;delete q.errCampo;guardar()}
+ q.campo=c.id;q.campoJunto=1;delete q.errCampo;guardar()}
 async function archivoDe(q){
  let a=null;try{a=await idbGet(q.id)}catch(e){}
  if(a&&a.blob)return{name:a.name,blob:a.blob};
@@ -1354,7 +1369,7 @@ function tarjetaSync(){return`<div class="card" style="border-left:4px solid var
  <p class="small muted">Última sincronización: <b>${hace(SYNC.t)}</b>${SYNC_ON?' · sincronizando…':''}${SYNC_ERR?` · <span style="color:#b42318">${esc(SYNC_ERR)}</span>`:''}</p>
  <button class="btn navy block" data-a="syncAhora">🔄 ${conectado()?'Sincronizar ahora':'Conectar y sincronizar'}</button></div>`}
 
-setTimeout(()=>{try{if(conectado())sincronizar(true)}catch(e){}},2500);
+setTimeout(()=>{try{if(conectado())sincronizar(true).then(()=>juntarCampo()).catch(()=>{})}catch(e){}},2500);
 setTimeout(()=>{try{if(ST.paso==='equipos'&&!ST.editando&&!VISTA)irAlUltimo()}catch(e){}},400); // v79: al abrir la app en la lista de equipos
 // v83: aviso cuando una lectura queda en ROJO (posible error de digitación): pitido (PC y celular; en el iPhone no suena en silencio),
 // vibración en Android (el iPhone no deja vibrar a las apps web), la casilla parpadea y sale un aviso. Solo rojo, no naranja.
@@ -1389,7 +1404,7 @@ function avisoRojo(el){if(!el||!el.dataset.cell||!document.body.contains(el))ret
 let tRojo;
 document.addEventListener('input',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);tRojo=setTimeout(()=>avisoRojo(el),1100)}});
 document.addEventListener('focusout',ev=>{const el=ev.target;if(el.dataset&&el.dataset.cell&&!el.dataset.prog){clearTimeout(tRojo);avisoRojo(el)}});
-const VERSION='v116';
+const VERSION='v117';
 // v39: instalar como app (igual que la Plataforma) y enlace al manual de usuario.
 const ESAPP=(()=>{try{return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}catch(e){return false}})();
 const IOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1697,7 +1712,7 @@ function irALogin(){if(VISTA!=='login')VISTA_PREV=VISTA;VISTA='login';est('');re
 const est=m=>{const e=$('#estado');if(e)e.textContent=m};
 const ACT={
  cerrarLogin:()=>{VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render()},
- conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();cargarBaseDEA().catch(()=>{});render();sincronizar(true).catch(()=>{})}),
+ conectar:()=>run(async()=>{await conectar();if(VISTA==='login')VISTA=VISTA_PREV==='login'?'':VISTA_PREV;render();toast('Conectado a Google ✔');await cargarClientes();cargarBaseDEA().catch(()=>{});render();sincronizar(true).then(()=>juntarCampo()).catch(()=>{})}),
  ajustes:()=>{VISTA='ajustes';render();scrollTo(0,0)},
  historial:()=>{VISTA='historial';HCLI='';DRVF=null;DQ.q='';render();scrollTo(0,0);sincronizar(true).catch(()=>{});if(String(HQ).trim().length>=3)programarBusqDrive()},
  syncAhora:()=>run(async()=>{if(!conectado())await conectar();SYNC_ERR='';render();const ok=await sincronizar(true);render();if(ok)toast('☁️ Sincronizado ✔');else if(SYNC_ERR)toast(SYNC_ERR,'err')}),
